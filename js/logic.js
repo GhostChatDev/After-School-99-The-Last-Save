@@ -156,6 +156,29 @@
     return null;
   }
 
-  const api = { DIRS: DIRS, parse: parse, cell: cell, newGame: newGame, step: step, solve: solve, key: key };
+  // Where to draw each piece of Pip, in squares, partway (f from 0 to 1) through a move from oldBody to body,
+  // and which neighbouring pieces are joined. A piece that went through a portal slides into the entry portal
+  // for the first half of the move, then appears on the exit portal. Pieces more than one square apart
+  // (one on each side of the portal pair) are never joined, so no bar is drawn across the board.
+  function pipPose(L, oldBody, body, f) {
+    const pts = body.map(function (p, i) {
+      const q = oldBody[Math.min(i, oldBody.length - 1)] || p;
+      if (Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]) <= 1) return [q[0] + (p[0] - q[0]) * f, q[1] + (p[1] - q[1]) * f];
+      const id = cell(L, p[0], p[1]);
+      const e = (id === '1' || id === '2') ? L.portals[id === '1' ? '2' : '1'] : null;
+      if (e && f < 0.5 && Math.abs(e[0] - q[0]) + Math.abs(e[1] - q[1]) === 1) {
+        const k = f * 2;
+        return [q[0] + (e[0] - q[0]) * k, q[1] + (e[1] - q[1]) * k];
+      }
+      return [p[0], p[1]];
+    });
+    const links = pts.slice(0, -1).map(function (a, i) {
+      const b = pts[i + 1];
+      return Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) <= 1.05;
+    });
+    return { pts: pts, links: links };
+  }
+
+  const api = { DIRS: DIRS, parse: parse, cell: cell, newGame: newGame, step: step, solve: solve, key: key, pipPose: pipPose };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Logic = api;
 })(typeof self !== 'undefined' ? self : this);
