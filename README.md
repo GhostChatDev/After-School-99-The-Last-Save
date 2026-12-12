@@ -99,6 +99,8 @@ Why the 30 failures happened (most while Ghost Code was building; the latest ver
 ## What it isn't yet
 The brief asked for a four-hour campaign and four abilities. What's here is sixteen missions (well under an hour for most players) and one movement mode. Offline play is set up but not yet tried on a real phone.
 
+Plans for what comes next (drafts, not built yet): STORY-2-PLAN.md, STORY-3-PLAN.md (the 2009 "slide on glass" story) and PROGRESSION-PLAN.md (skins, ability levels, achievements).
+
 Art, name and levels are original. Nothing is ported from another game.
 
 ---
