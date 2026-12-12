@@ -32,6 +32,50 @@ Each act changes the board's tile art, the wall pattern, the spark shape (a book
 
 ---
 
+## 2b. The 2004 look: new theme and new console style
+
+Story 1 is 1999: a beige CRT, a green BIOS boot, scanlines. Story 2 must feel five years newer. All of it is our own design, drawn in code, with no real brands or logos.
+
+### The console: "FC-04 POCKET" (my pick)
+A handheld that belongs to the kid, and the game runs inside it.
+- **Shell:** see-through candy plastic (teal by default), so you can see the circuit board, screws and a blinking battery light inside. A glossy shine stripe on top.
+- **Screen:** a widescreen colour LCD with no scanlines. A faint pixel grid and a little backlight bleed at the edges instead.
+- **Buttons:** round, glossy and gel-looking: a D-pad, A and B, plus small START and SELECT pills. On a phone they are the real touch buttons, at least 48 px.
+- **Details:** a sticker on the shell that says "SUMMER" in marker, a little charm hanging off the strap, a battery meter that drops as the bells run out.
+- **Shell colours** (unlocked with stars, like the faces): teal, grape, tangerine, lime, smoke black.
+
+### The boot screen (replaces the 1999 BIOS)
+Not green text: a quick bright logo animation.
+1. The screen fades up from black with a soft "bloom" chime.
+2. "FC-04 POCKET" slides in with a chrome shine sweep (400 ms).
+3. A progress bar fills in rounded blocks: "Loading SIP.EXE".
+4. "Memory card: 1 save found... SUMMER". Press any key.
+
+### The 2004 desktop (the menu)
+- Rounded, glossy windows with a soft blue-to-green gradient title bar.
+- A rolling grass-hill wallpaper drawn in code (our own scene, not a copy of any real wallpaper).
+- A taskbar with a big round start button, a clock that counts toward 3:30 PM, and a "bell" icon.
+- Icons: "SUMMER, PART 1", "SUMMER, PART 2", "Closet", "Music", "Settings".
+- An instant-messenger-style window pops up with the kid's messages (our own chat app, "HallChat"), with a "knock knock" sound.
+
+### Era details for the art
+| 1999 (Story 1) | 2004 (Story 2) |
+|---|---|
+| Beige box, CRT curve, scanlines | See-through plastic, flat LCD, gloss |
+| Green or amber text on black | White text on blue-green gradients |
+| Chunky 8-bit pixels | Smoother 16-bit pixels, soft shading, small glows |
+| BIOS beeps | Chimes, clicky menu "blips", ringtone-style tunes |
+| Floppy disk exit | Floppy still the exit (it's Sip's home), but it sits inside a USB card reader |
+
+### Music style shift
+Story 1 is square-wave chiptune. Story 2 adds a polyphonic ringtone sound (bright bell tones, a soft bass, a light drum loop). It's still all made live in code, all original.
+
+### Two other console options (if you don't like the handheld)
+- **B. School lab flat-screen:** the game is shown on a library monitor with a sticker-covered bezel and a keyboard at the bottom. Calmer, and closer to the story.
+- **C. Flip phone:** the game runs on a clamshell phone screen, with a number keypad as the controls. Very 2004, but the screen is small on desktop.
+
+---
+
 ## 3. New mechanics (all turn-based)
 
 | # | Mechanic | How it works | Why it's a good puzzle |
@@ -112,7 +156,7 @@ Ending (one screen): the kid's new disk clicks in. The label says **"SUMMER, PAR
 
 1. Story 1 step 1: Undo + clear death warning (from the first plan)
 2. Bombs + Defuse (shared by both stories)
-3. Story 2 shell: the desktop icon, the opening screen, the Act I theme, missions 1-2 + Hall Monitor
+3. Story 2 shell: the 2004 console frame, the boot screen, the 2004 desktop, the opening screen, the Act I theme, missions 1-2 + Hall Monitor
 4. Lockers + bell schedule + missions 3-5
 5. Cables + printer belts + missions 6-7
 6. Copy machine + mission 9 (the hardest rule, so it gets its own step)
@@ -129,3 +173,5 @@ Ending (one screen): the kid's new disk clicks in. The label says **"SUMMER, PAR
 2. **Unlock:** Story 2 after finishing Story 1 (my pick: the ending lands better), or open from the start?
 3. **Copy machine:** mirror copy (left is right, my pick) or a copy that moves the same way as Sip?
 4. **First new enemy:** Hall Monitor (my pick) or Cherry Bomb?
+5. **Console style:** A. FC-04 POCKET handheld (my pick), B. school lab flat-screen, or C. flip phone?
+6. **Story 1 look:** keep the 1999 CRT for Story 1 (my pick: both eras side by side), or move the whole game to the 2004 look?
