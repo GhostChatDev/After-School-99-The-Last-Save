@@ -35,24 +35,27 @@ test('the key is shown before it is taken, gone after, and back after an Undo', 
   const { L, kx, ky } = keyMission();
   const route = routeToKey(L);
   assert.ok(route, 'the key must be reachable');
-  let s = Logic.newGame(L), before = null, checked = false;
+  let s = Logic.newGame(L), checked = false;
   assert.equal(Logic.shownTile(L, s, kx, ky), 'K', 'key visible at the start');
-  for (const dn of route) {
-    const n = Logic.step(s, dn);
+  for (let i = 0; i < route.length; i++) {
+    const n = Logic.step(s, route[i]);
     if (n.events.indexOf('key') >= 0) {
       assert.equal(Logic.shownTile(L, n, kx, ky), '.', 'key still drawn after Sip took it');
-      // Walk on: the key must stay gone while Sip's tail leaves the square.
-      const later = route.slice(route.indexOf(dn) + 1, route.indexOf(dn) + 4).reduce(function (a, d) { return Logic.step(a, d); }, n);
+      // Walk on with the moves that really come after the pickup: the key must stay gone.
+      const rest = route.slice(i + 1, i + 4);
+      assert.ok(rest.length > 0, 'the route must keep walking after the pickup');
+      let later = n, moved = 0;
+      for (const d of rest) { const t = Logic.step(later, d); if (t !== later) moved++; later = t; }
+      assert.ok(moved > 0, 'Sip must really move after taking the key');
       assert.equal(Logic.shownTile(L, later, kx, ky), '.', 'key came back while walking');
       const back = Logic.undo(s, n);
       assert.equal(Logic.shownTile(L, back, kx, ky), 'K', 'Undo should put the key back');
       checked = true;
       break;
     }
-    before = s; s = n;
+    s = n;
   }
   assert.ok(checked, 'the route never picked up the key');
-  assert.ok(before !== undefined);
 });
 
 test('the board is drawn from shownTile, not the raw map', () => {
