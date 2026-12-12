@@ -742,6 +742,8 @@
     toast('Nothing to pause: press A to start');
   });
   document.getElementById('menuButton').addEventListener('click', function () { if (!pause()) title(); });
+  // SELECT pill (handheld style): opens the game menu, same as the ☰ button.
+  document.getElementById('selectButton').addEventListener('click', function () { if (!pause()) title(); });
   document.getElementById('helpButton').addEventListener('click', help);
   if (soundButton) soundButton.addEventListener('click', toggleSound);
   let touchStart = null;
