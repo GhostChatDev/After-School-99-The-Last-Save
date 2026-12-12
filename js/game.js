@@ -725,8 +725,7 @@
         applyContinueSuccess('Continued for ◆ ' + PROG.CONTINUE_COST + '! +1 Antivirus shield.');
       }]);
     }
-    btns.push(['MENU', menu]);
-    panel('SIGNAL LOST', lines, btns);
+    panel('SIGNAL LOST', lines, btns.concat([['MENU', menu]]));
   }
   function over() {
     mode = 'over';
@@ -796,8 +795,7 @@
           }, showClearPanel);
         }]);
       }
-      if (!last || trigger) btns.push(['REPLAY', restart], ['MENU', menu]);
-      panel('MISSION CLEAR', lines, btns, { extra: card });
+      panel('MISSION CLEAR', lines, btns.concat(!last || trigger ? [['REPLAY', restart], ['MENU', menu]] : []), { extra: card });
     }
     setTimeout(showClearPanel, reduceMotion ? 0 : 500);
   }
