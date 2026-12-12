@@ -30,14 +30,14 @@ The middle totals come up most, and the ends (3 and 18) are very rare. So I buil
 | 4 | 1.4% | **Heavy Tail**: Pip grows by 2 pieces | ⬇ | rest of the mission |
 | 5 | 2.8% | **Fog**: you only see 3 squares around Pip | ⬇ | 8 moves |
 | 6 | 4.6% | **Short Fuse**: every bomb timer goes down by 2 | ⬇ | at once |
-| 7 | 6.9% | **Sticky Keys**: Undo is switched off | ⬇ | 6 moves |
+| 7 | 6.9% | **Lost Spark**: one spark you collected drops back onto its first square (Pip shrinks by 1) | ⬇ | at once |
 | 8 | 9.7% | **Glitch Rush**: glitches move every move, not every 2nd | ⬇ small | 5 moves |
 | 9 | 11.6% | **Trim**: lose 1 tail piece | ⬆ small | at once |
 | 10 | 12.5% | **Long Fuse**: every bomb timer goes up by 2 | ⬆ small | at once |
 | 11 | 12.5% | **Pause Key**: enemies skip their next 2 moves | ⬆ small | 2 moves |
 | 12 | 11.6% | **Hint Arrow**: shows the best next 4 moves | ⬆ small | 4 moves |
-| 13 | 9.7% | **Shield**: survive one hit (enemy, bomb or your body) | ⬆ | until used |
-| 14 | 6.9% | **Ghost Mode**: pass through your own body | ⬆ | 4 moves |
+| 13 | 9.7% | **Shield**: survive one hit from an enemy or a bomb (your body stays solid) | ⬆ | until used |
+| 14 | 6.9% | **Frozen Fuses**: bomb timers stop counting | ⬆ | 6 moves |
 | 15 | 4.6% | **Shed Tail**: drop 3 pieces; they become a wall for 5 moves | ⬆ | at once |
 | 16 | 2.8% | **Defuse All**: every bomb on the map is defused | ⬆ big | at once |
 | 17 | 1.4% | **Spark Magnet**: sparks within 2 squares fly to you | ⬆ big | 6 moves |
@@ -48,10 +48,11 @@ The odds are balanced: **26% power-down, 48% small help, 26% big help.**
 **Triples bonus** (two of the same is too common to matter): three of the same number (1-1-1, 4-4-4...) makes the effect last twice as long, or for a down effect, it is cancelled ("Lucky triple!"). Chance: 2.8%.
 
 ## Fair play rules
-1. **Rolls are seeded** by the mission and the move number, not truly random. The same route gives the same roll, so you can learn it, and the tests can still prove every mission is winnable.
+1. **Each box's roll is fixed** by the mission and which box it is (box 1 or 2), and never by the move number. Eating it on a different move, after an Undo or after a restart gives the **same** dice, so there are no free rerolls. The first roll is the surprise. After that you know it and can plan around it, and the tests can still prove every mission is winnable.
 2. **A power-down can never make a mission impossible.** A test rolls all 16 totals at every Dice Box and checks the mission can still be won. If one can't, the map gets fixed.
-3. **Undo works through a roll.** Undo before the box and walk past it if you don't like the risk.
-4. The active effect shows as a small icon with its moves left (for example "GHOST 3") in the top bar.
+3. **Undo always works, even through a roll.** No effect switches Undo off. Undoing back past the box puts the box back, and eating it again gives the same roll (rule 1). So Undo lets you skip a bad box, but never reroll it.
+4. **Your body is always solid.** No effect lets Pip pass through its own body (your rule). The Shield blocks enemies and bombs only.
+5. The active effect shows as a small icon with its moves left (for example "FUSES 3") in the top bar.
 
 ## Motion and sound
 | Moment | Motion | Sound |
@@ -73,5 +74,5 @@ It may need 2 pull requests (rules, then animation) to stay under about 400 line
 
 ## Decisions for you
 1. Keep the table split low = down / high = up? (my pick) Or mix them so low isn't always bad?
-2. Seeded rolls (learnable, testable, my pick) or truly random each time?
+2. Fixed roll per box (no rerolls, testable, my pick) or truly random each time? (Truly random + Undo would hand out free rerolls, so Undo would then have to keep the rolled result.)
 3. Triples: double the effect plus cancel the bad ones (my pick), or something else?
