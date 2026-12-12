@@ -23,3 +23,11 @@ test('Story 2 switches to the FC-04 POCKET and its own boot screen; the title sw
   assert.match(title, /setEra\(false\)/);
   assert.match(g, /FC-99 TURBO BIOS/, 'Story 1 keeps its 1999 boot');
 });
+
+test('MENU after a loss, a clear or a mission intro keeps a Story 2 player in Story 2', () => {
+  const g = read('js/game.js');
+  assert.match(g, /function menu\(\) \{ if \(story2\) missionsFallback\(\); else title\(\); \}/);
+  assert.doesNotMatch(g, /\['MENU', title\]/, 'no MENU button jumps straight to the 1999 title');
+  assert.match(g, /'SIGNAL LOST'[^\n]*\['MENU', menu\]/);
+  assert.match(g, /'MISSION CLEAR'[^\n]*\['MENU', menu\]/);
+});

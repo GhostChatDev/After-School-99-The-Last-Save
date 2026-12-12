@@ -490,6 +490,8 @@
     panel("AFTER SCHOOL '99", ['THE LAST SAVE', '✦ ' + save.stars + ' stars'], buttons);
   }
   function missions() { if (story2) missionsFallback(); else desktop(); }
+  // MENU inside a story: Story 2 goes back to its own mission list (and stays on the FC-04), Story 1 to the title.
+  function menu() { if (story2) missionsFallback(); else title(); }
   function closet() {
     const row = el('div', 'closet-row');
     FACES.forEach(function (fc) {
@@ -587,7 +589,7 @@
     if (firstOfAct) sfx('act');
     if (audio) audio.play(audio.songFor(i, M.missions.length));
     const lines = (firstOfAct ? [act.title + ': ' + act.line] : []).concat([M.missions[i].intro]);
-    panel((i + 1) + '. ' + M.missions[i].title.toUpperCase(), lines, [['PLAY', play], ['MENU', title]], { type: true });
+    panel((i + 1) + '. ' + M.missions[i].title.toUpperCase(), lines, [['PLAY', play], ['MENU', menu]], { type: true });
 
   }
   function play() { hidePanel(); mode = 'play'; stepAt = performance.now(); screen.focus({ preventScroll: true }); }
@@ -608,7 +610,7 @@
     const h = state.body[0], c = cellSize(), o = origin(c);
     burst(o[0] + h[0] * c + c / 2, o[1] + h[1] * c + c / 2, '#ff6e6e', 40, 3.5);
     setTimeout(function () {
-      panel('SIGNAL LOST', [CAUSES[state.cause] || 'Sip lost the signal.', 'The last save remains. Try again?'], [['TRY AGAIN', restart], ['MENU', title]]);
+      panel('SIGNAL LOST', [CAUSES[state.cause] || 'Sip lost the signal.', 'The last save remains. Try again?'], [['TRY AGAIN', restart], ['MENU', menu]]);
     }, reduceMotion ? 0 : 650);
   }
   function clear() {
@@ -629,7 +631,7 @@
     const lines = ['✦ +' + earned + ' stars' + (state.moves <= best + 4 ? '  PERFECT ROUTE!' : '') + '   steps ' + state.moves + (par[i] ? ' (shortest route ' + par[i] + ')' : '') + (first ? '' : '   best ' + p.best[i])];
     const last = i === M.missions.length - 1;
     setTimeout(function () {
-      panel('MISSION CLEAR', lines, last ? [[story2 ? 'THE LAST BELL' : 'THE LAST SAVE', ending]] : [['NEXT MISSION', function () { intro(i + 1); }], ['REPLAY', restart], ['MENU', title]], { extra: card });
+      panel('MISSION CLEAR', lines, last ? [[story2 ? 'THE LAST BELL' : 'THE LAST SAVE', ending]] : [['NEXT MISSION', function () { intro(i + 1); }], ['REPLAY', restart], ['MENU', menu]], { extra: card });
     }, reduceMotion ? 0 : 500);
   }
   function ending() {
