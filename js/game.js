@@ -49,6 +49,9 @@
   let shields = 0;
   let continuedThisAttempt = false;
   let doubleClaimedThisClear = false;
+  // Active skills: Freeze and Phase get 3 uses each per mission, only when equipped.
+  let freezeUses = 0, phaseUses = 0;
+  function skillOn(id) { return !PROG || !bank || PROG.has(bank, id); }
   const ADS = window.Ads || null;
   function runRewardedAd(placement, onDone, onAbort) {
     if (!ADS || !ADS.showRewardedAd) { if (onDone) onDone(); return; }
@@ -109,6 +112,8 @@
 
   /* ---------- game state ---------- */
   let L = null, state = null, prev = null, missionIndex = 0;
+  let hist = []; // states BEFORE each move, oldest first: chained Undo (one charge per step back)
+  const HIST_MAX = 64;
   let mode = 'boot'; // boot | title | story | intro | play | over | clear | ending | menu
   let stepAt = 0;          // when the last move happened (for the slide animation)
   const STEP_MS = 120;
@@ -357,6 +362,9 @@
     if (state.events.indexOf('near') >= 0 || nearGlitch()) {
       if (Math.floor(t / 250) % 2) text('! GLITCH NEAR !', W / 2, HUD + 18, 14, '#ff5a5a', 'center');
     }
+    if ((state.frozen || 0) > 0) text('FROZEN ' + state.frozen, W - 12, HUD + 17, 14, '#7fd8ff', 'right');
+    else if ((state.phase || 0) > 0) text('PHASE ×' + state.phase, W - 12, HUD + 17, 14, '#ff9ad5', 'right');
+    else if (bank && bank.hard) text('HARD', W - 12, HUD + 17, 14, '#ff6b6b', 'right');
   }
   function nearGlitch() {
     if (!state) return false;
@@ -542,6 +550,7 @@
     if (save.unlocked > 1 && !save.done) buttons.push(['CONTINUE: MISSION ' + save.unlocked, function () { intro(save.unlocked - 1); }]);
     buttons.push([save.unlocked > 1 ? 'NEW GAME' : 'START', function () { intro(0); }]);
     if (bank) buttons.push(['UPGRADES ◆ ' + bank.bytes, upgrades]);
+    if (bank) buttons.push(['SKILLS (' + bank.loadout.length + '/' + PROG.MAX_EQUIPPED + ')', loadoutScreen]);
     if (skins) { syncSkins(); buttons.push(['SKINS ' + (skins.owned.length - 2) + '/' + (SKN.ALL.length - 2), skinScreen]); }
     buttons.push(['DESKTOP (LEVEL SELECT)', desktop]);
     buttons.push(['FACE CLOSET', closet]);
@@ -642,18 +651,25 @@
   function intro(i) {
     missionIndex = i;
     L = LOGIC.parse(M.missions[i]);
-    state = LOGIC.newGame(L); prev = null;
+    state = LOGIC.newGame(L, { hard: !!(bank && bank.hard) }); prev = null; hist = [];
     undos = UNDO_CHARGES; powerLabel(); shields = 0;
     continuedThisAttempt = false; doubleClaimedThisClear = false;
-    // Upgrades: a higher Undo level gives more charges, Antivirus blocks hits.
-    if (bank) { undos = PROG.undoCharges(bank); shields = PROG.shieldCharges(bank); powerLabel(); }
+    // Upgrades: a higher Undo level gives more charges, Antivirus blocks hits. Equipped skills only.
+    if (bank) {
+      undos = PROG.undoCharges(bank);
+      shields = skillOn('shield') ? PROG.shieldCharges(bank) : 0;
+      freezeUses = skillOn('freeze') ? PROG.SKILL_USES : 0;
+      phaseUses = skillOn('phase') ? PROG.SKILL_USES : 0;
+      powerLabel();
+    }
     mode = 'intro';
     const act = M.actOf(i);
     const firstOfAct = M.acts.some(function (a) { return a.from === i; });
     if (firstOfAct) sfx('act');
     if (audio) audio.play(audio.songFor(i, M.missions.length));
     const lines = (firstOfAct ? [act.title + ': ' + act.line] : []).concat([M.missions[i].intro]);
-    panel((i + 1) + '. ' + M.missions[i].title.toUpperCase(), lines, [['PLAY', play], ['MENU', menu]], { type: true });
+    if (bank) lines.push('Skills: ' + bank.loadout.map(function (id) { return PROG.skill(id).name; }).join(' · ') + (bank.hard ? '   HARD MODE' : '') + '   Undo ×' + undos);
+    panel((i + 1) + '. ' + M.missions[i].title.toUpperCase(), lines, [['PLAY', play], ['SKILLS', loadoutScreen], ['MENU', menu]], { type: true });
 
   }
   function play() { hidePanel(); mode = 'play'; stepAt = performance.now(); screen.focus({ preventScroll: true }); }
@@ -661,8 +677,12 @@
   function pause() {
     if (mode !== 'play') return false;
     mode = 'menu';
-    panel('PAUSED', [(missionIndex + 1) + '. ' + L.title + '  ✦ ' + state.got + '/' + state.total],
-      [['RESUME', play], ['RESTART', restart], ['MISSIONS', missions], ['SOUND: ' + (save.sound ? 'ON' : 'OFF'), function () { toggleSound(); pause(); }], ['QUIT TO TITLE', title]]);
+    const btns = [['RESUME', play]];
+    // Skill activation buttons (also F and G on a keyboard), only for equipped skills.
+    if (skillOn('freeze')) btns.push(['DEEP FREEZE ×' + freezeUses + ' (F)', function () { play(); useFreeze(); }]);
+    if (skillOn('phase')) btns.push(['PHASE SHIFT ×' + phaseUses + ' (G)', function () { play(); usePhase(); }]);
+    btns.push(['RESTART', restart], ['MISSIONS', missions], ['SOUND: ' + (save.sound ? 'ON' : 'OFF'), function () { toggleSound(); pause(); }], ['QUIT TO TITLE', title]);
+    panel('PAUSED', [(missionIndex + 1) + '. ' + L.title + '  ✦ ' + state.got + '/' + state.total + '  Undo ×' + undos + (bank && bank.hard ? '  HARD' : '')], btns);
     return true;
   }
   // SELECT opens the story picker and START opens Settings. Both freeze a game in progress; their last button goes back to it.
@@ -694,7 +714,7 @@
   function applyContinueSuccess(msg) {
     const res = PROG.applyContinue(prev, state, shields);
     if (!res) return;
-    state = res.state; prev = null; shields = res.shields; continuedThisAttempt = true;
+    state = res.state; prev = null; hist = []; shields = res.shields; continuedThisAttempt = true;
     sfx('portal'); flash = 0.35; flashColor = '#8ef';
     toast(msg || 'Continued! +1 Antivirus shield active.');
     play();
@@ -812,7 +832,7 @@
     const lines = floor === 'all'
       ? ['Act I done! Your first roll can\'t give less than +1 level to every power.']
       : ['Roll 3 dice. The total picks your prize. Nothing is ever taken away.'];
-    lines.push('3-5 nothing ' + o.none + '% · 6-8 +50◆ ' + o.b50 + '% · 9-12 +150◆ ' + o.b150 + '% · 13-15 +1 level ' + o.l1 + '% · 16-17 +2 levels ' + o.l2 + '% · 18 every power +1 ' + o.all + '% · triples double it');
+    lines.push('3-5 nothing ' + o.none + '% · 6-8 +50◆ ' + o.b50 + '% · 9-12 +150◆ ' + o.b150 + '% · 13-15 +1 level +' + PROG.UNDO_PACK + ' Undo ' + o.l1 + '% · 16-17 +2 levels +' + PROG.UNDO_PACK + ' Undo ' + o.l2 + '% · 18 every power +1, +300◆ +' + (PROG.UNDO_PACK * 2) + ' Undo ' + o.all + '% · triples double it');
     panel('THREE DICE OF FORTUNE', lines, [['ROLL', function () {
       const beforeBank = PROG.clean(bank);
       const r = PROG.rollFor(bank, trigger, floor);
@@ -850,7 +870,36 @@
       }, 80);
     }]], { extra: diceRow(['?', '?', '?']) });
   }
-  function lvLine() { return PROG.POWERS.map(function (pw) { return pw.name + ' Lv ' + bank.levels[pw.id]; }).join(' · ') + '   ◆ ' + bank.bytes; }
+  function lvLine() { return PROG.POWERS.map(function (pw) { return pw.name + ' Lv ' + bank.levels[pw.id]; }).join(' · ') + '   ◆ ' + bank.bytes + '   Undo stock +' + bank.undoStock; }
+  // The skill loadout: pick up to 3 of the 5 skills before a mission. Undo spends its charges; the rest get 3 uses.
+  function loadoutScreen() {
+    const list = el('div', 'upgrade-list');
+    PROG.SKILLS.forEach(function (sk) {
+      const on = PROG.has(bank, sk.id), lv = bank.levels[sk.id];
+      const card = el('div', 'upgrade-card');
+      card.appendChild(el('b', '', sk.name + '  Lv ' + lv + '/' + PROG.MAX_LEVEL));
+      card.appendChild(el('small', '', sk.what));
+      card.appendChild(el('small', '', sk.id === 'undo' ? 'Charges: ' + PROG.undoCharges(bank) : sk.kind === 'passive' ? 'Always on when equipped' : PROG.SKILL_USES + ' uses per mission'));
+      const b = el('button', 'upgrade-buy', on ? 'EQUIPPED ✓' : 'EQUIP');
+      b.type = 'button';
+      b.addEventListener('click', function () {
+        const r = PROG.toggleSkill(bank, sk.id);
+        if (!r.ok) { sfx('back'); toast(r.reason); return; }
+        bank = r.p; storeBank(); sfx(r.on ? 'buy' : 'select'); loadoutScreen();
+      });
+      card.appendChild(b);
+      list.appendChild(card);
+    });
+    const hardBtn = ['HARD MODE: ' + (bank.hard ? 'ON' : 'OFF'), function () {
+      bank.hard = !bank.hard; storeBank(); sfx(bank.hard ? 'act' : 'select');
+      toast(bank.hard ? 'Hard Mode: the glitch hunts every step!' : 'Hard Mode off');
+      loadoutScreen();
+    }];
+    const back = L && missionIndex >= 0 && mode !== 'title' ? ['BACK TO MISSION', function () { intro(missionIndex); }] : ['BACK', title];
+    panel('SKILLS (' + bank.loadout.length + '/' + PROG.MAX_EQUIPPED + ')',
+      ['Equip up to ' + PROG.MAX_EQUIPPED + ' of the 5 skills before you play. Hard Mode: the glitch hunts on EVERY step.'],
+      [hardBtn, back], { extra: list, wide: true });
+  }
   function upgrades() {
     mode = 'title';
     const list = el('div', 'upgrade-list');
@@ -873,7 +922,32 @@
       card.appendChild(b);
       list.appendChild(card);
     });
-    panel('UPGRADES', ['◆ ' + bank.bytes + ' Bytes. Earn them by clearing missions; never sold.'], [['BACK', title]], { extra: list });
+    // The Undo shop: buy 3 extra Undo charges with Bytes or one rewarded ad. They stack with the level charges.
+    const shop = el('div', 'upgrade-card');
+    shop.appendChild(el('b', '', 'UNDO SHOP  +' + PROG.UNDO_PACK + ' charges'));
+    shop.appendChild(el('small', '', 'Stock: +' + bank.undoStock + ' · every mission gives Lv charges + stock'));
+    const buyB = el('button', 'upgrade-buy', 'BUY · ◆ ' + PROG.UNDO_PACK_COST);
+    buyB.type = 'button';
+    buyB.addEventListener('click', function () {
+      const r = PROG.buyUndoPack(bank);
+      if (!r.ok) { sfx('back'); toast(r.reason); return; }
+      bank = r.p; storeBank(); sfx('buy'); toast('+' + PROG.UNDO_PACK + ' Undo charges! Stock +' + bank.undoStock); upgrades();
+    });
+    shop.appendChild(buyB);
+    const adB = el('button', 'upgrade-buy', 'AD · +' + PROG.UNDO_PACK + ' (' + PROG.adsLeft(bank) + ' left today)');
+    adB.type = 'button';
+    adB.disabled = PROG.adsLeft(bank) < 1 || PROG.undoStockFull(bank);
+    if (PROG.undoStockFull(bank)) adB.textContent = 'AD · STOCK FULL (' + bank.undoStock + '/' + PROG.MAX_UNDO_STOCK + ')';
+    adB.addEventListener('click', function () {
+      runRewardedAd('undo', function () {
+        const r = PROG.buyUndoPackAd(bank);
+        if (!r.ok) { toast(r.reason); upgrades(); return; }
+        bank = r.p; storeBank(); sfx('buy'); toast('+' + PROG.UNDO_PACK + ' Undo charges! Stock +' + bank.undoStock); upgrades();
+      }, upgrades);
+    });
+    shop.appendChild(adB);
+    list.appendChild(shop);
+    panel('UPGRADES', ['◆ ' + bank.bytes + ' Bytes. Earn them by clearing missions; never sold.'], [['SKILLS (' + bank.loadout.length + '/' + PROG.MAX_EQUIPPED + ')', loadoutScreen], ['BACK', title]], { extra: list, wide: true });
   }
   // The Skins screen: a player level bar, then Body and Trail cards. Buy common/rare with Bytes; epic and legend are earned.
   function skinScreen() {
@@ -926,8 +1000,9 @@
     if (now - lastMove < 70) return true; // one press, one step
     lastMove = now;
     const next = LOGIC.step(state, dir);
-    if (next === state) return true; // reversing into the neck: ignored
-    prev = state; state = next; stepAt = now;
+    if (next === state) { sfx('back'); return; }
+    prev = state; hist.push(state); if (hist.length > HIST_MAX) hist.shift();
+    state = next; stepAt = now;
     const c = cellSize(), o = origin(c), h = state.body[0];
     const hx = o[0] + h[0] * c + c / 2, hy = o[1] + h[1] * c + c / 2;
     const ev = state.events;
@@ -939,12 +1014,15 @@
     else sfx('step');
     if (ev.indexOf('near') >= 0) sfx('near');
     if (audio) audio.setTension(nearGlitch());
-    // Antivirus power: a blocked hit puts Sip back one step (the step still counts, so stars stay fair).
+    // Antivirus power: a blocked hit puts Pip back one step, but the enemies keep their moves.
     if (state.status === 'dead' && shields > 0 && prev) {
-      state = LOGIC.undo(prev, state); prev = null; shields--; stepAt = now - STEP_MS;
-      sfx('portal'); shake = 8; flash = 0.3; flashColor = '#8ef';
-      toast('Antivirus blocked it! (' + shields + ' left)');
-      return true;
+      const back = LOGIC.undoPip(prev, state);
+      if (back) {
+        state = back; prev = null; hist.pop(); shields--; stepAt = now - STEP_MS;
+        sfx('portal'); shake = 8; flash = 0.3; flashColor = '#8ef';
+        toast('Antivirus blocked it! (' + shields + ' left)');
+        return true;
+      }
     }
     if (state.status === 'dead') over();
     else if (state.status === 'won') clear();
@@ -962,15 +1040,40 @@
     if (!ui.hidden && b) { b.click(); return true; }
     return false;
   }
-  // B / U / Z / Backspace: during play it takes one step back (Undo, if a charge is left); in a menu it goes back.
+  // B / U / Z / Backspace: during play it rewinds Pip one step (enemies keep their moves); in a menu it goes back.
   function usePower() {
     if (mode !== 'play') { if (!goBack()) toast('B: step back while you play, or go back in menus'); return; }
-    if (undos < 1) { toast('No Undo left in this mission'); return; }
-    if (!prev) { toast('Nothing to undo yet: take a step first'); return; }
-    state = LOGIC.undo(prev, state); prev = null; undos--; stepAt = performance.now() - STEP_MS;
+    if (!skillOn('undo')) { toast('Undo is not equipped: change skills before a mission'); return; }
+    if (undos < 1) { toast('No Undo left: buy more in UPGRADES (Bytes or an ad)'); return; }
+    if (!hist.length) { toast('Nothing to undo yet: take a step first'); return; }
+    // Chained: each press rewinds one more step (one charge each), back through the move history.
+    const back = LOGIC.undoChain(hist, state);
+    if (!back) { toast('An enemy stands where Pip would return: move first'); return; }
+    state = back.state; hist = back.hist; prev = null; undos--; stepAt = performance.now() - STEP_MS;
+    // Pay the charge from the bought stock first, so the free level charges refill next mission.
+    if (bank && bank.undoStock > 0) { bank.undoStock--; storeBank(); }
     powerLabel(); sfx('portal'); flash = 0.2; flashColor = '#a9b6f2';
     if (audio) audio.setTension(nearGlitch());
-    toast('Undo! One step back (' + undos + ' left)');
+    toast('Undo! Pip steps back (' + undos + ' left) · enemies keep their moves');
+  }
+  // Freeze and Phase: equipped active skills, 3 uses each per mission.
+  function useFreeze() {
+    if (mode !== 'play') { toast('Deep Freeze works while you play'); return; }
+    if (!skillOn('freeze')) { toast('Deep Freeze is not equipped'); return; }
+    if (freezeUses < 1) { toast('No Deep Freeze uses left this mission'); return; }
+    freezeUses--;
+    state = Object.assign({}, state, { frozen: 2 + bank.levels.freeze });
+    sfx('portal'); flash = 0.3; flashColor = '#7fd8ff';
+    toast('Deep Freeze! Enemies frozen for ' + state.frozen + ' steps (' + freezeUses + ' uses left)');
+  }
+  function usePhase() {
+    if (mode !== 'play') { toast('Phase Shift works while you play'); return; }
+    if (!skillOn('phase')) { toast('Phase Shift is not equipped'); return; }
+    if (phaseUses < 1) { toast('No Phase Shift uses left this mission'); return; }
+    phaseUses--;
+    state = Object.assign({}, state, { phase: bank.levels.phase >= 3 ? 2 : 1 });
+    sfx('portal'); flash = 0.3; flashColor = '#ff9ad5';
+    toast('Phase Shift armed: pass through ' + state.phase + ' wall(s) (' + phaseUses + ' uses left)');
   }
 
   function toggleSound() {
@@ -984,7 +1087,7 @@
     panel('HOW TO PLAY', ['Move Sip one square at a time: arrow keys, WASD, swipe, or the pad below.',
       'Collect every ✦ spark, then reach the floppy disk. Every spark makes Sip longer, and Sip cannot cross itself.',
       'Dust bunnies walk in lines. Viruses crawl along walls. Glitches hunt you every second step, but your tail blocks them.',
-      'A: select. B (or U, Z, Backspace): one step back (Undo, limited per mission), or back in menus. SELECT: pick a story. START: settings. P or Esc: pause. R: restart the mission.'], [[mode === 'menu' && L ? 'RESUME' : 'OK', function () { if (mode === 'menu' && L) play(); else title(); }]], { wide: true });
+      'A: select. B (or U, Z, Backspace): Undo, Pip steps back but enemies keep their moves (buy more charges in UPGRADES). F: Deep Freeze. G: Phase Shift (equip them in SKILLS, 3 uses each). SELECT: pick a story. START: settings (skill buttons while paused). P or Esc: pause. R: restart the mission.'], [[mode === 'menu' && L ? 'RESUME' : 'OK', function () { if (mode === 'menu' && L) play(); else title(); }]], { wide: true });
   }
 
   /* ---------- input: keyboard, the pad (mouse, finger, held down), swipes ---------- */
@@ -1001,6 +1104,8 @@
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { if (!pause() && mode === 'menu') play(); e.preventDefault(); return; }
     if ((e.key === 'r' || e.key === 'R') && mode === 'play') { restart(); return; }
     if (['b', 'B', 'u', 'U', 'z', 'Z', 'Backspace'].indexOf(e.key) >= 0) { e.preventDefault(); usePower(); return; }
+    if (e.key === 'f' || e.key === 'F') { e.preventDefault(); useFreeze(); return; }
+    if (e.key === 'g' || e.key === 'G') { e.preventDefault(); usePhase(); return; }
     if (e.key === 'Enter' || e.key === ' ') {
       if (document.activeElement && document.activeElement.tagName === 'BUTTON' && !ui.contains(document.activeElement)) return;
       e.preventDefault(); action(); return;

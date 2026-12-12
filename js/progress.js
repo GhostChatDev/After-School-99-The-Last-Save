@@ -6,14 +6,32 @@
   const MAX_LEVEL = 5;
   const CONTINUE_COST = 40;
   const DAILY_AD_CAP = 5;
+  // The Undo shop: 30 Bytes (or one rewarded ad) buys 3 extra Undo charges, kept in the bank (max 99).
+  const UNDO_PACK = 3;
+  const UNDO_PACK_COST = 30;
+  const MAX_UNDO_STOCK = 99;
+  // The five skills. Equip up to 3 before a mission; each active skill works 3 times per mission
+  // (Undo instead spends its charges: level charges + bought stock, so grinding buys more).
+  const SKILL_USES = 3;
+  const MAX_EQUIPPED = 3;
+  const SKILLS = [
+    { id: 'undo', name: 'Undo', kind: 'active', what: 'B: rewind Pip one step. Enemies keep their moves.' },
+    { id: 'shield', name: 'Antivirus', kind: 'passive', what: 'Blocks fatal hits automatically (level 2+).' },
+    { id: 'boost', name: 'Byte Boost', kind: 'passive', what: '+25% Bytes per level above 1.' },
+    { id: 'freeze', name: 'Deep Freeze', kind: 'active', what: 'Freeze every enemy for your next 3 steps.' },
+    { id: 'phase', name: 'Phase Shift', kind: 'active', what: 'Pass through the next wall you touch.' }
+  ];
+  const DEFAULT_LOADOUT = ['undo', 'shield', 'boost'];
   // Bytes to reach level 2, 3, 4 and 5 (level 1 is free). Tuned so the first upgrade comes after 1-2 missions.
   const PRICES = [60, 150, 350, 700];
   const POWERS = [
-    { id: 'undo', name: 'Undo', what: function (lv) { return lv + ' Undo per mission (B)'; } },
+    { id: 'undo', name: 'Undo', what: function (lv) { return lv + ' free Undo per mission + your bought stock'; } },
     { id: 'shield', name: 'Antivirus', what: function (lv) { return lv <= 1 ? 'Locked: level 2 blocks 1 hit per mission' : (lv - 1) + ' hit(s) blocked per mission'; } },
-    { id: 'boost', name: 'Byte Boost', what: function (lv) { return '+' + (lv - 1) * 25 + '% Bytes per mission'; } }
+    { id: 'boost', name: 'Byte Boost', what: function (lv) { return '+' + (lv - 1) * 25 + '% Bytes per mission'; } },
+    { id: 'freeze', name: 'Deep Freeze', what: function (lv) { return 'Freeze all enemies for ' + (2 + lv) + ' steps (3 uses per mission)'; } },
+    { id: 'phase', name: 'Phase Shift', what: function (lv) { return 'Pass through ' + (lv >= 3 ? '2 walls' : '1 wall') + ' per use (3 uses per mission)'; } }
   ];
-  function blank() { return { bytes: 0, earned: 0, levels: { undo: 1, shield: 1, boost: 1 }, rolled: {}, rerolled: {}, rolls: 0, adDay: '', adCount: 0 }; }
+  function blank() { return { bytes: 0, earned: 0, levels: { undo: 1, shield: 1, boost: 1, freeze: 1, phase: 1 }, rolled: {}, rerolled: {}, rolls: 0, adDay: '', adCount: 0, undoStock: 0, loadout: DEFAULT_LOADOUT.slice(), hard: false }; }
   function clean(v) {
     const b = blank();
     if (!v || typeof v !== 'object') return b;
@@ -28,14 +46,53 @@
     if (v.rerolled && typeof v.rerolled === 'object') for (const r in v.rerolled) if (v.rerolled[r] === true) b.rerolled[r] = true;
     if (typeof v.adDay === 'string') b.adDay = v.adDay;
     if (Number.isSafeInteger(v.adCount) && v.adCount >= 0) b.adCount = Math.min(DAILY_AD_CAP, v.adCount);
+    if (Number.isSafeInteger(v.undoStock) && v.undoStock >= 0) b.undoStock = Math.min(MAX_UNDO_STOCK, v.undoStock);
+    if (Array.isArray(v.loadout)) {
+      const seen = [];
+      v.loadout.forEach(function (id) { if (SKILLS.some(function (s) { return s.id === id; }) && seen.indexOf(id) < 0 && seen.length < MAX_EQUIPPED) seen.push(id); });
+      if (seen.length) b.loadout = seen;
+    }
+    b.hard = v.hard === true;
     return b;
   }
   function load(storage) { try { return clean(JSON.parse(storage.getItem(KEY) || 'null')); } catch (_) { return blank(); } }
   function save(storage, p) { try { storage.setItem(KEY, JSON.stringify(clean(p))); } catch (_) { /* private mode: play on */ } }
 
   // What the powers do at a level.
-  function undoCharges(p) { return p.levels.undo; }
+  function undoCharges(p) { return p.levels.undo + (p.undoStock || 0); }
   function shieldCharges(p) { return p.levels.shield - 1; }
+  // Is a skill in the equipped loadout? (Only equipped skills work in a mission.)
+  function has(p, id) { return clean(p).loadout.indexOf(id) >= 0; }
+  function skill(id) { return SKILLS.find(function (s) { return s.id === id; }) || null; }
+  // Toggle a skill in the loadout, at most 3 equipped. Removing is always allowed.
+  function toggleSkill(p, id) {
+    const c = clean(p);
+    if (!skill(id)) return { ok: false, reason: 'Unknown skill', p: c };
+    const i = c.loadout.indexOf(id);
+    if (i >= 0) { c.loadout.splice(i, 1); return { ok: true, p: c, on: false }; }
+    if (c.loadout.length >= MAX_EQUIPPED) return { ok: false, reason: 'Only ' + MAX_EQUIPPED + ' skills fit: remove one first', p: c };
+    c.loadout.push(id);
+    return { ok: true, p: c, on: true };
+  }
+  // Buy a pack of Undo charges with Bytes; they wait in the bank for the next mission.
+  function buyUndoPack(p) {
+    const c = clean(p);
+    if (c.bytes < UNDO_PACK_COST) return { ok: false, reason: 'Need ' + (UNDO_PACK_COST - c.bytes) + ' more Bytes', p: c };
+    if (c.undoStock + UNDO_PACK > MAX_UNDO_STOCK) return { ok: false, reason: 'Undo stock is full (' + MAX_UNDO_STOCK + ')', p: c };
+    c.bytes -= UNDO_PACK_COST; c.undoStock += UNDO_PACK;
+    return { ok: true, p: c };
+  }
+  // Same pack after a rewarded ad (one daily ad slot).
+  function buyUndoPackAd(p, day) {
+    const c = clean(p);
+    if (c.undoStock + UNDO_PACK > MAX_UNDO_STOCK) return { ok: false, reason: 'Undo stock is full (' + MAX_UNDO_STOCK + ')', p: c };
+    const slot = useAdSlot(c, day);
+    if (!slot.ok) return slot;
+    const n = slot.p; n.undoStock += UNDO_PACK;
+    return { ok: true, p: n, left: slot.left };
+  }
+  // The stock can't take another full pack: the shop's ad button must be disabled too (an ad must never pay nothing).
+  function undoStockFull(p) { return clean(p).undoStock + UNDO_PACK > MAX_UNDO_STOCK; }
   function price(p, id) { const lv = p.levels[id]; return lv >= MAX_LEVEL ? null : PRICES[lv - 1]; }
   function upgrade(p, id) {
     const cost = price(p, id);
@@ -89,14 +146,14 @@
     if (total <= 5) pz = { kind: 'none', label: 'Nothing this time' };
     else if (total <= 8) pz = { kind: 'bytes', bytes: 50, label: '+50 Bytes' };
     else if (total <= 12) pz = { kind: 'bytes', bytes: 150, label: '+150 Bytes' };
-    else if (total <= 15) pz = { kind: 'level', levels: 1, label: '+1 level to a power' };
-    else if (total <= 17) pz = { kind: 'level', levels: 2, label: '+2 levels to a power' };
-    else pz = { kind: 'all', levels: 1, bytes: 300, label: 'Every power +1 level and +300 Bytes' };
+    else if (total <= 15) pz = { kind: 'level', levels: 1, undo: UNDO_PACK, label: '+1 level to a power and +' + UNDO_PACK + ' Undo' };
+    else if (total <= 17) pz = { kind: 'level', levels: 2, undo: UNDO_PACK, label: '+2 levels to a power and +' + UNDO_PACK + ' Undo' };
+    else pz = { kind: 'all', levels: 1, bytes: 300, undo: UNDO_PACK * 2, label: 'Every power +1 level, +300 Bytes and +' + (UNDO_PACK * 2) + ' Undo' };
     if (floor === 'all' && (pz.kind === 'none' || pz.kind === 'bytes' || pz.kind === 'level')) {
-      pz = { kind: 'all', levels: 1, bytes: pz.bytes || 0, label: 'Every power +1 level' + (pz.bytes ? ' and +' + pz.bytes + ' Bytes' : '') };
+      pz = { kind: 'all', levels: 1, bytes: pz.bytes || 0, undo: UNDO_PACK, label: 'Every power +1 level, +' + UNDO_PACK + ' Undo' + (pz.bytes ? ' and +' + pz.bytes + ' Bytes' : '') };
     }
     if (triple && pz.kind !== 'none') {
-      pz = Object.assign({}, pz, { levels: (pz.levels || 0) * 2, bytes: (pz.bytes || 0) * 2, label: 'TRIPLE! ' + pz.label + ', doubled' });
+      pz = Object.assign({}, pz, { levels: (pz.levels || 0) * 2, bytes: (pz.bytes || 0) * 2, undo: (pz.undo || 0) * 2, label: 'TRIPLE! ' + pz.label + ', doubled' });
     } else if (triple) pz = { kind: 'bytes', bytes: 100, label: 'TRIPLE! +100 Bytes' };
     return Object.assign({ total: total, triple: triple }, pz);
   }
@@ -109,6 +166,7 @@
   function applyPrize(p, pz) {
     const n = clean(p);
     if (pz.bytes) { n.bytes += pz.bytes; n.earned += pz.bytes; }
+    if (pz.undo) n.undoStock = Math.min(MAX_UNDO_STOCK, n.undoStock + pz.undo);
     if (pz.kind === 'level') {
       for (let i = 0; i < pz.levels; i++) {
         const id = lowestPower(n);
@@ -187,9 +245,10 @@
   // Compare two dice prizes so a Bonus Roll never downgrades the first roll.
   function prizeRank(pz) {
     if (!pz || pz.kind === 'none') return 0;
-    if (pz.kind === 'bytes') return pz.bytes || 0;
-    if (pz.kind === 'level') return (pz.levels || 1) * 400 + (pz.bytes || 0);
-    if (pz.kind === 'all') return (pz.levels || 1) * 1500 + (pz.bytes || 0);
+    const undoVal = (pz.undo || 0) * 10;
+    if (pz.kind === 'bytes') return (pz.bytes || 0) + undoVal;
+    if (pz.kind === 'level') return (pz.levels || 1) * 400 + (pz.bytes || 0) + undoVal;
+    if (pz.kind === 'all') return (pz.levels || 1) * 1500 + (pz.bytes || 0) + undoVal;
     return 0;
   }
   // One optional Bonus Roll per Act trigger: rolls deterministic ad seed and applies any improvement over firstResult.
@@ -223,6 +282,8 @@
   }
 
   const api = { KEY: KEY, MAX_LEVEL: MAX_LEVEL, CONTINUE_COST: CONTINUE_COST, DAILY_AD_CAP: DAILY_AD_CAP, PRICES: PRICES, POWERS: POWERS,
+    SKILLS: SKILLS, SKILL_USES: SKILL_USES, MAX_EQUIPPED: MAX_EQUIPPED, UNDO_PACK: UNDO_PACK, UNDO_PACK_COST: UNDO_PACK_COST, MAX_UNDO_STOCK: MAX_UNDO_STOCK, DEFAULT_LOADOUT: DEFAULT_LOADOUT,
+    has: has, skill: skill, toggleSkill: toggleSkill, buyUndoPack: buyUndoPack, buyUndoPackAd: buyUndoPackAd, undoStockFull: undoStockFull,
     blank: blank, clean: clean, load: load, save: save,
     undoCharges: undoCharges, shieldCharges: shieldCharges, price: price, upgrade: upgrade, missionBytes: missionBytes, addBytes: addBytes,
     nextGoal: nextGoal, roll: roll, seedFor: seedFor, prize: prize, applyPrize: applyPrize, rollFor: rollFor, odds: odds, lowestPower: lowestPower,
