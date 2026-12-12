@@ -97,7 +97,7 @@ Story 1 is square-wave chiptune. Story 2 adds a polyphonic ringtone sound (brigh
 | # | Enemy | Behaviour | Warning sign |
 |---|---|---|---|
 | 1 | **Hall Monitor** | Patrols a fixed route. If Sip is in a straight line within 3 squares with nothing between, it steps toward Sip. | A torch beam shows its 3-square line of sight |
-| 2 | **Cherry Bomb.exe** | A countdown bomb (see Bombs above). Blast is a + shape, 2 squares each way, stopped by walls. | Number on top; the blast area glows at 2 |
+| 2 | **Cherry Bomb.exe** | A countdown bomb (see Bombs above). Blast is a + shape, 2 squares each way, stopped by walls (the same rule as GAME-PLAN.md; the shape is decision 3 there). | Number on top; the blast area glows at 2 |
 | 3 | **Spam Mail** | Moves straight. When it hits a wall it splits into 2 going opposite ways (at most 4 on the board). | An envelope with "!!" on it, the split line shows 1 move before |
 | 4 | **Pop-up** | Every 5 moves a window opens on a marked square and blocks it for 3 moves. | Dotted outline 1 move before |
 | 5 | **Lag Spike** | A slow cloud. Any enemy inside it skips every other move. Helpful if you use it well. | Grey static ring |

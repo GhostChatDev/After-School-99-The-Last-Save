@@ -37,7 +37,7 @@ Every enemy moves only when you move. No randomness, so the tests can still prov
 
 | # | Name | What it does | Warning sign | First mission |
 |---|---|---|---|---|
-| 1 | **Bomb (cherry bomb .exe)** | Shows a number (for example 8). Goes down by 1 every move you make. At 0 it blows a + shape (3 squares each way). Walls stop the blast. | Number on top; at 2 the blast area glows; at 1 it flashes and ticks loudly | Act II |
+| 1 | **Bomb (cherry bomb .exe)** | Shows a number (for example 8). Goes down by 1 every move you make. At 0 it blows a + shape (2 squares each way, the same bomb in Story 1 and Story 2). Walls stop the blast. | Number on top; at 2 the blast area glows; at 1 it flashes and ticks loudly | Act II |
 | 2 | **Defuse** | Touching a bomb with Sip's **head** while the number is 3 or more defuses it (bonus spark). At 2 or lower it's too late. | Number turns red at 2 | Same as bomb |
 | 3 | **Chain bomb** | A blast that touches another bomb sets it to 1 | Line drawn between linked bombs | Act III |
 | 4 | **Copycat worm** | Copies your exact path, 6 moves behind you. Its body is a wall too. | Ghost trail of your path | Act II |
@@ -142,5 +142,5 @@ Each step: rules get tests, every mission must still be proven winnable, browser
 
 1. **Forward-only:** DECIDED: A, one square per press, turn-based puzzle (Paul's call). Story 2 is in STORY-2-PLAN.md.
 2. **Hitting your body:** end the run (today), or just block the move (the press does nothing)?
-3. **Bomb blast:** + shape (my pick) or a 3x3 square?
+3. **Bomb blast (shared by both stories):** + shape, 2 squares each way (my pick, used in both plans), or a 3x3 square?
 4. **Which enemies** from the table go in first? My pick: Bomb, Firewall, Copycat worm.
