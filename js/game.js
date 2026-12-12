@@ -41,6 +41,12 @@
   }
   let save = loadSave();
   function store() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (_) { /* private mode: play on */ } }
+  // Bytes, power levels and dice rolls live in their own save (js/progress.js).
+  const PROG = window.Progress || null;
+  function safeStorage() { try { return window.localStorage; } catch (_) { return { getItem: function () { return null; }, setItem: function () {} }; } }
+  let bank = PROG ? PROG.load(safeStorage()) : null;
+  function storeBank() { if (PROG) PROG.save(safeStorage(), bank); }
+  let shields = 0;
 
   /* ---------- DOM ---------- */
   const screen = document.getElementById('screen');
@@ -287,10 +293,21 @@
   function drawHud(t, pal) {
     g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 0, W, HUD);
     g.fillStyle = pal.glow; g.fillRect(0, HUD - 2, W, 2);
-    text('MISSION ' + (missionIndex + 1) + '/' + M.missions.length, 14, HUD / 2, 16, pal.text);
-    text(L.title.toUpperCase(), W / 2, HUD / 2, 16, pal.glow, 'center');
-    const keyBit = L.def.map.join('').indexOf('K') >= 0 ? (state.hasKey ? '  KEY ✓' : '  KEY …') : '';
-    text('✦ ' + state.got + '/' + state.total + keyBit + '   STEPS ' + LOGIC.stepsTaken(state), W - 14, HUD / 2, 16, '#ffd76e', 'right');
+    // One clean line, big enough to read on a phone: mission on the left, the title in the middle
+    // (shrunk only if it would touch its neighbours), sparks, key and steps on the right.
+    const HUD_SIZE = 24, HUD_PAD = 16, HUD_GAP = 24; // px on the 960-wide canvas
+    const left = 'M ' + (missionIndex + 1) + '/' + M.missions.length;
+    const keyBit = L.def.map.join('').indexOf('K') >= 0 ? (state.hasKey ? '  KEY ✓' : '  KEY ✗') : '';
+    const right = '✦ ' + state.got + '/' + state.total + keyBit + '  ' + LOGIC.stepsTaken(state) + ' STEPS';
+    g.font = 'bold ' + HUD_SIZE + 'px "Courier New", monospace';
+    const lw = g.measureText(left).width, rw = g.measureText(right).width;
+    const room = W - 2 * HUD_PAD - 2 * Math.max(lw, rw) - 2 * HUD_GAP;
+    const name = L.title.toUpperCase();
+    const tw = g.measureText(name).width;
+    const tSize = Math.max(12, Math.min(HUD_SIZE, Math.floor(HUD_SIZE * room / tw)));
+    text(left, HUD_PAD, HUD / 2, HUD_SIZE, pal.text);
+    text(name, W / 2, HUD / 2, tSize, pal.glow, 'center');
+    text(right, W - HUD_PAD, HUD / 2, HUD_SIZE, '#ffd76e', 'right');
     // Act III runs against the clock: one step is one second toward 00:00 01/01/2000.
     if (window.Desktop && window.Desktop.isActThree(missionIndex)) {
       const cd = window.Desktop.countdownTo2000(missionIndex, state.moves || 0);
@@ -486,6 +503,7 @@
     const buttons = [];
     if (save.unlocked > 1 && !save.done) buttons.push(['CONTINUE: MISSION ' + save.unlocked, function () { intro(save.unlocked - 1); }]);
     buttons.push([save.unlocked > 1 ? 'NEW GAME' : 'START', function () { intro(0); }]);
+    if (bank) buttons.push(['UPGRADES ◆ ' + bank.bytes, upgrades]);
     buttons.push(['DESKTOP (LEVEL SELECT)', desktop]);
     buttons.push(['FACE CLOSET', closet]);
     buttons.push(['THE STORY', story]);
@@ -586,7 +604,9 @@
     missionIndex = i;
     L = LOGIC.parse(M.missions[i]);
     state = LOGIC.newGame(L); prev = null;
-    undos = UNDO_CHARGES; powerLabel();
+    undos = UNDO_CHARGES; powerLabel(); shields = 0;
+    // Upgrades: a higher Undo level gives more charges, Antivirus blocks hits.
+    if (bank) { undos = PROG.undoCharges(bank); shields = PROG.shieldCharges(bank); powerLabel(); }
     mode = 'intro';
     const act = M.actOf(i);
     const firstOfAct = M.acts.some(function (a) { return a.from === i; });
@@ -604,6 +624,29 @@
     panel('PAUSED', [(missionIndex + 1) + '. ' + L.title + '  ✦ ' + state.got + '/' + state.total],
       [['RESUME', play], ['RESTART', restart], ['MISSIONS', missions], ['SOUND: ' + (save.sound ? 'ON' : 'OFF'), function () { toggleSound(); pause(); }], ['QUIT TO TITLE', title]]);
     return true;
+  }
+  // SELECT opens the story picker and START opens Settings. Both freeze a game in progress; their last button goes back to it.
+  function pausedGame() { return mode === 'play' || (mode === 'menu' && !!L); }
+  function leaveButton() {
+    if (pausedGame()) { if (mode === 'play') mode = 'menu'; return ['RESUME', play]; }
+    return ['BACK', function () { if (mode === 'boot' && !story2) boot(); else menu(); }];
+  }
+  function storyPicker() {
+    const leave = leaveButton();
+    const buttons = [["STORY 1: AFTER SCHOOL '99" + (story2 ? '' : '  ✓'), title]];
+    if (M2) buttons.push(["STORY 2: AFTER SCHOOL '04" + (story2 ? '  ✓' : ''), storyTwo]);
+    buttons.push(leave);
+    panel('SELECT A STORY', ['Each story keeps its own progress.', 'Story 3 is still being planned: it is not playable yet.'], buttons);
+  }
+  function settings() {
+    const leave = leaveButton();
+    const inGame = pausedGame();
+    const buttons = [['SOUND: ' + (save.sound ? 'ON' : 'OFF'), function () { toggleSound(); settings(); }]];
+    if (!reduceMotion) buttons.push(['CRT SCREEN: ' + (save.crt ? 'ON' : 'OFF'), function () { toggleCrt(); settings(); }]);
+    buttons.push(['HOW TO PLAY', help]);
+    if (inGame) buttons.push(['RESTART MISSION', restart], ['QUIT TO MENU', menu]);
+    buttons.push(leave);
+    panel('SETTINGS', [inGame ? (missionIndex + 1) + '. ' + L.title + ': paused' : 'Press B (back) to close.'], buttons);
   }
   const CAUSES = { wall: 'Sip bumped into a folder wall.', spike: 'A corrupt sector scrambled Sip.', door: 'The door is locked: find the key first.',
     gate: 'The floppy only opens once every spark is collected.', self: 'Sip tied itself in a knot.', dust: 'A dust bunny got in the way.',
@@ -635,9 +678,85 @@
     card.appendChild(el('p', '', M.missions[i].outro));
     const lines = ['✦ +' + earned + ' stars' + (taken <= best + 4 ? '  PERFECT ROUTE!' : '') + '   steps ' + taken + (par[i] ? ' (shortest route ' + par[i] + ')' : '') + (first ? '' : '   best ' + p.best[i])];
     const last = i === M.missions.length - 1;
+    // Bytes for this clear, and the next upgrade to aim for, so there is always one more goal.
+    let trigger = null, floor = null;
+    if (bank) {
+      const got = PROG.missionBytes(bank, state.total, taken <= best + 4, first);
+      bank = PROG.addBytes(bank, got); storeBank();
+      const goal = PROG.nextGoal(bank);
+      lines.push('◆ +' + got + ' Bytes  (◆ ' + bank.bytes + ')' + (goal ? (bank.bytes >= goal.cost ? '  ' + goal.name + ' Lv ' + goal.level + ' ready in UPGRADES!' : '  next: ' + goal.name + ' Lv ' + goal.level + ' at ◆ ' + goal.cost) : ''));
+      // The end of an act (the first time) earns a roll of the Three Dice of Fortune. Act I's first roll is the big one.
+      const actNo = M.acts.findIndex(function (a, k) { const nx = M.acts[k + 1]; return i >= a.from && (nx ? i === nx.from - 1 : last); });
+      if (actNo >= 0) {
+        trigger = (story2 ? 's2' : 's1') + '-act' + (actNo + 1);
+        if (bank.rolled[trigger]) trigger = null;
+        else floor = trigger === 's1-act1' ? 'all' : null;
+      }
+    }
+    const goOn = last ? [story2 ? 'THE LAST BELL' : 'THE LAST SAVE', ending] : ['NEXT MISSION', function () { intro(i + 1); }];
+    const first1 = trigger ? ['ROLL THE DICE OF FORTUNE', function () { dice(trigger, floor, goOn); }] : goOn;
+    if (trigger) lines.push('Act finished! You earned a roll of the Three Dice of Fortune.');
     setTimeout(function () {
-      panel('MISSION CLEAR', lines, last ? [[story2 ? 'THE LAST BELL' : 'THE LAST SAVE', ending]] : [['NEXT MISSION', function () { intro(i + 1); }], ['REPLAY', restart], ['MENU', menu]], { extra: card });
+      panel('MISSION CLEAR', lines, last && !trigger ? [first1] : [first1, ['REPLAY', restart], ['MENU', menu]], { extra: card });
     }, reduceMotion ? 0 : 500);
+  }
+
+  /* ---------- the Three Dice of Fortune and the Upgrades screen ---------- */
+  function diceRow(values) {
+    const row = el('div', 'dice-row');
+    values.forEach(function (v) { const d = el('span', 'die', String(v)); d.setAttribute('aria-label', 'die showing ' + v); row.appendChild(d); });
+    return row;
+  }
+  function dice(trigger, floor, goOn) {
+    mode = 'title';
+    const o = PROG.odds();
+    const lines = floor === 'all'
+      ? ['Act I done! Your first roll can\'t give less than +1 level to every power.']
+      : ['Roll 3 dice. The total picks your prize. Nothing is ever taken away.'];
+    lines.push('3-5 nothing ' + o.none + '% · 6-8 +50◆ ' + o.b50 + '% · 9-12 +150◆ ' + o.b150 + '% · 13-15 +1 level ' + o.l1 + '% · 16-17 +2 levels ' + o.l2 + '% · 18 every power +1 ' + o.all + '% · triples double it');
+    panel('THREE DICE OF FORTUNE', lines, [['ROLL', function () {
+      const r = PROG.rollFor(bank, trigger, floor);
+      if (!r) { goOn[1](); return; }
+      bank = r.p; storeBank();
+      const box = ui.querySelector('.dice-row');
+      let n = 0;
+      const show = function () {
+        panel('THREE DICE OF FORTUNE', ['Total ' + r.prize.total + ': ' + r.prize.label + '!', lvLine()], [[goOn[0], goOn[1]], ['UPGRADES', upgrades]], { extra: diceRow(r.dice) });
+        sfx('last'); flash = 0.35; flashColor = '#ffd76e';
+      };
+      if (reduceMotion || !box) { show(); return; }
+      sfx('move');
+      const spin = setInterval(function () {
+        n++;
+        box.querySelectorAll('.die').forEach(function (d) { d.textContent = String(1 + Math.floor(Math.random() * 6)); });
+        if (n >= 8) { clearInterval(spin); show(); }
+      }, 80);
+    }]], { extra: diceRow(['?', '?', '?']) });
+  }
+  function lvLine() { return PROG.POWERS.map(function (pw) { return pw.name + ' Lv ' + bank.levels[pw.id]; }).join(' · ') + '   ◆ ' + bank.bytes; }
+  function upgrades() {
+    mode = 'title';
+    const list = el('div', 'upgrade-list');
+    PROG.POWERS.forEach(function (pw) {
+      const lv = bank.levels[pw.id], cost = PROG.price(bank, pw.id);
+      const card = el('div', 'upgrade-card');
+      card.appendChild(el('b', '', pw.name + '  Lv ' + lv + '/' + PROG.MAX_LEVEL));
+      const pips = el('span', 'pips', '■'.repeat(lv) + '□'.repeat(PROG.MAX_LEVEL - lv));
+      pips.setAttribute('aria-hidden', 'true');
+      card.appendChild(pips);
+      card.appendChild(el('small', '', pw.what(lv)));
+      const b = el('button', 'upgrade-buy', cost === null ? 'MAXED' : 'LV ' + (lv + 1) + ' · ◆ ' + cost);
+      b.type = 'button';
+      b.disabled = cost === null;
+      b.addEventListener('click', function () {
+        const r = PROG.upgrade(bank, pw.id);
+        if (!r.ok) { sfx('back'); toast(r.reason); return; }
+        bank = r.p; storeBank(); sfx('buy'); toast(pw.name + ' is now level ' + bank.levels[pw.id] + '!'); upgrades();
+      });
+      card.appendChild(b);
+      list.appendChild(card);
+    });
+    panel('UPGRADES', ['◆ ' + bank.bytes + ' Bytes. Earn them by clearing missions; never sold.'], [['BACK', title]], { extra: list });
   }
   function ending() {
     mode = 'ending'; if (!story2) save.done = true; store();
@@ -665,6 +784,13 @@
     else sfx('step');
     if (ev.indexOf('near') >= 0) sfx('near');
     if (audio) audio.setTension(nearGlitch());
+    // Antivirus power: a blocked hit puts Sip back one step (the step still counts, so stars stay fair).
+    if (state.status === 'dead' && shields > 0 && prev) {
+      state = LOGIC.undo(prev, state); prev = null; shields--; stepAt = now - STEP_MS;
+      sfx('portal'); shake = 8; flash = 0.3; flashColor = '#8ef';
+      toast('Antivirus blocked it! (' + shields + ' left)');
+      return true;
+    }
     if (state.status === 'dead') over();
     else if (state.status === 'won') clear();
     return true;
@@ -672,12 +798,18 @@
 
   function powerLabel() {
     const b = document.getElementById('powerButton'), l = document.getElementById('powerLabel');
-    if (l) l.textContent = 'UNDO ×' + undos;
+    if (l) l.textContent = 'BACK ×' + undos;
     if (b) b.classList.toggle('empty', undos < 1);
   }
-  // B / U / Z / Backspace: undo one step during play, if a charge is left.
+  // In a menu, B goes back: it presses the screen's own BACK / RESUME / CLOSE button.
+  function goBack() {
+    const b = panelButtons().filter(function (x) { return /^(BACK|RESUME|CLOSE|CANCEL)/.test(x.textContent); })[0];
+    if (!ui.hidden && b) { b.click(); return true; }
+    return false;
+  }
+  // B / U / Z / Backspace: during play it takes one step back (Undo, if a charge is left); in a menu it goes back.
   function usePower() {
-    if (mode !== 'play') { toast('B: Undo works while you play'); return; }
+    if (mode !== 'play') { if (!goBack()) toast('B: step back while you play, or go back in menus'); return; }
     if (undos < 1) { toast('No Undo left in this mission'); return; }
     if (!prev) { toast('Nothing to undo yet: take a step first'); return; }
     state = LOGIC.undo(prev, state); prev = null; undos--; stepAt = performance.now() - STEP_MS;
@@ -697,7 +829,7 @@
     panel('HOW TO PLAY', ['Move Sip one square at a time: arrow keys, WASD, swipe, or the pad below.',
       'Collect every ✦ spark, then reach the floppy disk. Every spark makes Sip longer, and Sip cannot cross itself.',
       'Dust bunnies walk in lines. Viruses crawl along walls. Glitches hunt you every second step, but your tail blocks them.',
-      'A: select. B (or U, Z, Backspace): Undo one step, once per mission. P or Esc: pause. R: restart the mission.'], [[mode === 'menu' && L ? 'RESUME' : 'OK', function () { if (mode === 'menu' && L) play(); else title(); }]], { wide: true });
+      'A: select. B (or U, Z, Backspace): one step back (Undo, limited per mission), or back in menus. SELECT: pick a story. START: settings. P or Esc: pause. R: restart the mission.'], [[mode === 'menu' && L ? 'RESUME' : 'OK', function () { if (mode === 'menu' && L) play(); else title(); }]], { wide: true });
   }
 
   /* ---------- input: keyboard, the pad (mouse, finger, held down), swipes ---------- */
@@ -736,14 +868,10 @@
   ['pointerup', 'pointercancel', 'pointerleave', 'blur'].forEach(function (n) { window.addEventListener(n, releaseHold); });
   document.getElementById('actionButton').addEventListener('click', action);
   document.getElementById('powerButton').addEventListener('click', usePower);
-  document.getElementById('pauseButton').addEventListener('click', function () {
-    if (pause()) return;
-    if (mode === 'menu' && L) { play(); return; }
-    toast('Nothing to pause: press A to start');
-  });
   document.getElementById('menuButton').addEventListener('click', function () { if (!pause()) title(); });
-  // SELECT pill (handheld style): opens the game menu, same as the ☰ button.
-  document.getElementById('selectButton').addEventListener('click', function () { if (!pause()) title(); });
+  // SELECT pill (handheld style): pick a story. START pill: Settings (a game in progress is paused first).
+  document.getElementById('selectButton').addEventListener('click', storyPicker);
+  document.getElementById('startButton').addEventListener('click', settings);
   document.getElementById('helpButton').addEventListener('click', help);
   if (soundButton) soundButton.addEventListener('click', toggleSound);
   let touchStart = null;
