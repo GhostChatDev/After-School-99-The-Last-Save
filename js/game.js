@@ -112,6 +112,8 @@
 
   /* ---------- game state ---------- */
   let L = null, state = null, prev = null, missionIndex = 0;
+  let hist = []; // states BEFORE each move, oldest first: chained Undo (one charge per step back)
+  const HIST_MAX = 64;
   let mode = 'boot'; // boot | title | story | intro | play | over | clear | ending | menu
   let stepAt = 0;          // when the last move happened (for the slide animation)
   const STEP_MS = 120;
@@ -649,7 +651,7 @@
   function intro(i) {
     missionIndex = i;
     L = LOGIC.parse(M.missions[i]);
-    state = LOGIC.newGame(L, { hard: !!(bank && bank.hard) }); prev = null;
+    state = LOGIC.newGame(L, { hard: !!(bank && bank.hard) }); prev = null; hist = [];
     undos = UNDO_CHARGES; powerLabel(); shields = 0;
     continuedThisAttempt = false; doubleClaimedThisClear = false;
     // Upgrades: a higher Undo level gives more charges, Antivirus blocks hits. Equipped skills only.
@@ -712,7 +714,7 @@
   function applyContinueSuccess(msg) {
     const res = PROG.applyContinue(prev, state, shields);
     if (!res) return;
-    state = res.state; prev = null; shields = res.shields; continuedThisAttempt = true;
+    state = res.state; prev = null; hist = []; shields = res.shields; continuedThisAttempt = true;
     sfx('portal'); flash = 0.35; flashColor = '#8ef';
     toast(msg || 'Continued! +1 Antivirus shield active.');
     play();
@@ -934,7 +936,8 @@
     shop.appendChild(buyB);
     const adB = el('button', 'upgrade-buy', 'AD · +' + PROG.UNDO_PACK + ' (' + PROG.adsLeft(bank) + ' left today)');
     adB.type = 'button';
-    adB.disabled = PROG.adsLeft(bank) < 1;
+    adB.disabled = PROG.adsLeft(bank) < 1 || PROG.undoStockFull(bank);
+    if (PROG.undoStockFull(bank)) adB.textContent = 'AD · STOCK FULL (' + bank.undoStock + '/' + PROG.MAX_UNDO_STOCK + ')';
     adB.addEventListener('click', function () {
       runRewardedAd('undo', function () {
         const r = PROG.buyUndoPackAd(bank);
@@ -997,8 +1000,9 @@
     if (now - lastMove < 70) return true; // one press, one step
     lastMove = now;
     const next = LOGIC.step(state, dir);
-    if (next === state) return true; // reversing into the neck: ignored
-    prev = state; state = next; stepAt = now;
+    if (next === state) { sfx('back'); return; }
+    prev = state; hist.push(state); if (hist.length > HIST_MAX) hist.shift();
+    state = next; stepAt = now;
     const c = cellSize(), o = origin(c), h = state.body[0];
     const hx = o[0] + h[0] * c + c / 2, hy = o[1] + h[1] * c + c / 2;
     const ev = state.events;
@@ -1014,7 +1018,7 @@
     if (state.status === 'dead' && shields > 0 && prev) {
       const back = LOGIC.undoPip(prev, state);
       if (back) {
-        state = back; prev = null; shields--; stepAt = now - STEP_MS;
+        state = back; prev = null; hist.pop(); shields--; stepAt = now - STEP_MS;
         sfx('portal'); shake = 8; flash = 0.3; flashColor = '#8ef';
         toast('Antivirus blocked it! (' + shields + ' left)');
         return true;
@@ -1041,10 +1045,11 @@
     if (mode !== 'play') { if (!goBack()) toast('B: step back while you play, or go back in menus'); return; }
     if (!skillOn('undo')) { toast('Undo is not equipped: change skills before a mission'); return; }
     if (undos < 1) { toast('No Undo left: buy more in UPGRADES (Bytes or an ad)'); return; }
-    if (!prev) { toast('Nothing to undo yet: take a step first'); return; }
-    const back = LOGIC.undoPip(prev, state);
+    if (!hist.length) { toast('Nothing to undo yet: take a step first'); return; }
+    // Chained: each press rewinds one more step (one charge each), back through the move history.
+    const back = LOGIC.undoChain(hist, state);
     if (!back) { toast('An enemy stands where Pip would return: move first'); return; }
-    state = back; prev = null; undos--; stepAt = performance.now() - STEP_MS;
+    state = back.state; hist = back.hist; prev = null; undos--; stepAt = performance.now() - STEP_MS;
     // Pay the charge from the bought stock first, so the free level charges refill next mission.
     if (bank && bank.undoStock > 0) { bank.undoStock--; storeBank(); }
     powerLabel(); sfx('portal'); flash = 0.2; flashColor = '#a9b6f2';
