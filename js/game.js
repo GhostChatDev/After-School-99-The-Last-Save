@@ -81,6 +81,9 @@
   let shake = 0, flash = 0, flashColor = '#fff';
   const particles = [];
   let lastMove = 0;
+  // B button power-up: Undo rewinds Sip and every enemy one step. UNDO_CHARGES per mission (count).
+  const UNDO_CHARGES = 1;
+  let undos = UNDO_CHARGES;
   const par = M.par || []; // the shortest winning route per mission (precomputed in js/missions.js)
 
   /* ---------- drawing helpers ---------- */
@@ -287,7 +290,7 @@
     text('MISSION ' + (missionIndex + 1) + '/' + M.missions.length, 14, HUD / 2, 16, pal.text);
     text(L.title.toUpperCase(), W / 2, HUD / 2, 16, pal.glow, 'center');
     const keyBit = L.def.map.join('').indexOf('K') >= 0 ? (state.hasKey ? '  KEY ✓' : '  KEY …') : '';
-    text('✦ ' + state.got + '/' + state.total + keyBit + '   STEPS ' + state.moves, W - 14, HUD / 2, 16, '#ffd76e', 'right');
+    text('✦ ' + state.got + '/' + state.total + keyBit + '   STEPS ' + LOGIC.stepsTaken(state), W - 14, HUD / 2, 16, '#ffd76e', 'right');
     // Act III runs against the clock: one step is one second toward 00:00 01/01/2000.
     if (window.Desktop && window.Desktop.isActThree(missionIndex)) {
       const cd = window.Desktop.countdownTo2000(missionIndex, state.moves || 0);
@@ -583,6 +586,7 @@
     missionIndex = i;
     L = LOGIC.parse(M.missions[i]);
     state = LOGIC.newGame(L); prev = null;
+    undos = UNDO_CHARGES; powerLabel();
     mode = 'intro';
     const act = M.actOf(i);
     const firstOfAct = M.acts.some(function (a) { return a.from === i; });
@@ -617,18 +621,19 @@
     mode = 'clear';
     sfx('win'); flash = 0.5; flashColor = '#d4ffbe';
     const i = missionIndex;
-    const best = par[i] || state.moves;
-    const earned = 2 + state.total + (state.moves <= best + 4 ? 3 : state.moves <= best * 1.5 ? 1 : 0);
+    const taken = LOGIC.stepsTaken(state); // undone steps count too, so Undo never buys stars
+    const best = par[i] || taken;
+    const earned = 2 + state.total + (taken <= best + 4 ? 3 : taken <= best * 1.5 ? 1 : 0);
     const p = prog();
     const first = !p.best[i];
     save.stars += earned;
-    p.best[i] = Math.min(p.best[i] || Infinity, state.moves);
+    p.best[i] = Math.min(p.best[i] || Infinity, taken);
     if (i + 1 < M.missions.length) p.unlocked = Math.max(p.unlocked, i + 2);
     store();
     const card = el('div', 'memory-card');
     card.appendChild(el('h3', '', 'MEMORY SAVED'));
     card.appendChild(el('p', '', M.missions[i].outro));
-    const lines = ['✦ +' + earned + ' stars' + (state.moves <= best + 4 ? '  PERFECT ROUTE!' : '') + '   steps ' + state.moves + (par[i] ? ' (shortest route ' + par[i] + ')' : '') + (first ? '' : '   best ' + p.best[i])];
+    const lines = ['✦ +' + earned + ' stars' + (taken <= best + 4 ? '  PERFECT ROUTE!' : '') + '   steps ' + taken + (par[i] ? ' (shortest route ' + par[i] + ')' : '') + (first ? '' : '   best ' + p.best[i])];
     const last = i === M.missions.length - 1;
     setTimeout(function () {
       panel('MISSION CLEAR', lines, last ? [[story2 ? 'THE LAST BELL' : 'THE LAST SAVE', ending]] : [['NEXT MISSION', function () { intro(i + 1); }], ['REPLAY', restart], ['MENU', menu]], { extra: card });
@@ -665,6 +670,22 @@
     return true;
   }
 
+  function powerLabel() {
+    const b = document.getElementById('powerButton'), l = document.getElementById('powerLabel');
+    if (l) l.textContent = 'UNDO ×' + undos;
+    if (b) b.classList.toggle('empty', undos < 1);
+  }
+  // B / U / Z / Backspace: undo one step during play, if a charge is left.
+  function usePower() {
+    if (mode !== 'play') { toast('B: Undo works while you play'); return; }
+    if (undos < 1) { toast('No Undo left in this mission'); return; }
+    if (!prev) { toast('Nothing to undo yet: take a step first'); return; }
+    state = LOGIC.undo(prev, state); prev = null; undos--; stepAt = performance.now() - STEP_MS;
+    powerLabel(); sfx('portal'); flash = 0.2; flashColor = '#a9b6f2';
+    if (audio) audio.setTension(nearGlitch());
+    toast('Undo! One step back (' + undos + ' left)');
+  }
+
   function toggleSound() {
     save.sound = !save.sound; store();
     if (audio) { audio.setEnabled(save.sound); if (save.sound) audio.play(mode === 'play' || mode === 'intro' ? audio.songFor(missionIndex, M.missions.length) : 'title'); }
@@ -676,7 +697,7 @@
     panel('HOW TO PLAY', ['Move Sip one square at a time: arrow keys, WASD, swipe, or the pad below.',
       'Collect every ✦ spark, then reach the floppy disk. Every spark makes Sip longer, and Sip cannot cross itself.',
       'Dust bunnies walk in lines. Viruses crawl along walls. Glitches hunt you every second step, but your tail blocks them.',
-      'A: select. P or Esc: pause. R: restart the mission.'], [[mode === 'menu' && L ? 'RESUME' : 'OK', function () { if (mode === 'menu' && L) play(); else title(); }]], { wide: true });
+      'A: select. B (or U, Z, Backspace): Undo one step, once per mission. P or Esc: pause. R: restart the mission.'], [[mode === 'menu' && L ? 'RESUME' : 'OK', function () { if (mode === 'menu' && L) play(); else title(); }]], { wide: true });
   }
 
   /* ---------- input: keyboard, the pad (mouse, finger, held down), swipes ---------- */
@@ -692,6 +713,7 @@
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { if (!pause() && mode === 'menu') play(); e.preventDefault(); return; }
     if ((e.key === 'r' || e.key === 'R') && mode === 'play') { restart(); return; }
+    if (['b', 'B', 'u', 'U', 'z', 'Z', 'Backspace'].indexOf(e.key) >= 0) { e.preventDefault(); usePower(); return; }
     if (e.key === 'Enter' || e.key === ' ') {
       if (document.activeElement && document.activeElement.tagName === 'BUTTON' && !ui.contains(document.activeElement)) return;
       e.preventDefault(); action(); return;
@@ -713,12 +735,15 @@
   });
   ['pointerup', 'pointercancel', 'pointerleave', 'blur'].forEach(function (n) { window.addEventListener(n, releaseHold); });
   document.getElementById('actionButton').addEventListener('click', action);
+  document.getElementById('powerButton').addEventListener('click', usePower);
   document.getElementById('pauseButton').addEventListener('click', function () {
     if (pause()) return;
     if (mode === 'menu' && L) { play(); return; }
     toast('Nothing to pause: press A to start');
   });
   document.getElementById('menuButton').addEventListener('click', function () { if (!pause()) title(); });
+  // SELECT pill (handheld style): opens the game menu, same as the ☰ button.
+  document.getElementById('selectButton').addEventListener('click', function () { if (!pause()) title(); });
   document.getElementById('helpButton').addEventListener('click', help);
   if (soundButton) soundButton.addEventListener('click', toggleSound);
   let touchStart = null;

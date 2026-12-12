@@ -208,6 +208,15 @@
     return { pts: pts, links: links };
   }
 
-  const api = { DIRS: DIRS, parse: parse, cell: cell, newGame: newGame, step: step, solve: solve, key: key, pipPose: pipPose, monitorSees: monitorSees, MONITOR_SIGHT: MONITOR_SIGHT };
+  // B-button Undo: go back to the state before the last move (board, sparks, enemies, length),
+  // but the undone step still counts, so an Undo never makes stars cheaper. Returns null if nothing to undo.
+  function undo(before, now) {
+    if (!before || !now || before === now) return null;
+    return Object.assign({}, before, { events: ['undo'], spent: (now.spent || 0) + (now.moves - before.moves) });
+  }
+  // Steps the player really took, undone ones included: used for the HUD, stars and best routes.
+  function stepsTaken(s) { return s.moves + (s.spent || 0); }
+
+  const api = { DIRS: DIRS, parse: parse, cell: cell, newGame: newGame, step: step, undo: undo, stepsTaken: stepsTaken, solve: solve, key: key, pipPose: pipPose, monitorSees: monitorSees, MONITOR_SIGHT: MONITOR_SIGHT };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Logic = api;
 })(typeof self !== 'undefined' ? self : this);

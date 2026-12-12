@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#151328"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>After School '99: The Last Save</title>
-<link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="css/game.css"><link rel="stylesheet" href="css/desktop.css"><link rel="stylesheet" href="css/era04.css">
+<link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="css/game.css"><link rel="stylesheet" href="css/desktop.css"><link rel="stylesheet" href="css/era04.css"><link rel="stylesheet" href="css/controls.css">
 </head>
 <body>
 <div class="room" aria-hidden="true"><div class="wall-stars">✦　　·　　　✧　　　　　·　　✦</div><div class="poster"><b>COMPUTER<br>CLUB</b><span>FRIDAYS · 4:00 PM</span><i>BE THERE<br>OR BE ☐</i></div><div class="window"><i></i><i></i><i></i><b>☾</b></div><div class="shelf"><span>▥</span><span>▥</span><span>▥</span><span>▥</span><span>▥</span><span>▥</span></div></div>
@@ -25,8 +25,14 @@
   <section class="controller" aria-label="Touch controls">
     <div class="dpad"><button data-move="up" class="up" aria-label="Move up">▲</button><button data-move="left" class="left" aria-label="Move left">◀</button><span class="dpad-center">✦</span><button data-move="right" class="right" aria-label="Move right">▶</button><button data-move="down" class="down" aria-label="Move down">▼</button></div>
     <div class="controller-note"><b>ONE STEP AT A TIME</b><span>ARROWS / WASD / SWIPE</span></div>
-    <button id="actionButton" class="action-button" aria-label="Interact or select"><span>A</span><small>SELECT</small></button>
-    <button id="pauseButton" class="pause-button" aria-label="Pause game">Ⅱ <span>PAUSE</span></button>
+    <div class="buttons">
+      <button id="powerButton" class="action-button power-button"><span>B</span><small id="powerLabel">UNDO ×1</small></button>
+      <button id="actionButton" class="action-button"><span>A</span><small>ACTION</small></button>
+    </div>
+    <div class="sys-buttons">
+      <button id="selectButton" class="sys-button"><i aria-hidden="true"></i><span>SELECT</span></button>
+      <button id="pauseButton" class="sys-button pause-button"><i aria-hidden="true"></i><span>PAUSE</span></button>
+    </div>
   </section>
   <footer><span>16 MISSIONS · 3 ACTS · PRESS A TO START</span><span>MADE AFTER SCHOOL ♡</span></footer>
 </main>
