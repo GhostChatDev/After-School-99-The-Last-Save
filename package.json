@@ -3,6 +3,6 @@
   "private": true,
   "description": "A small grid game in plain HTML, CSS and JavaScript. No build step.",
   "scripts": {
-    "test": "node --test tests/missions.test.cjs tests/par.test.cjs tests/portal-draw.test.cjs tests/desktop.test.cjs tests/desktop-exit.test.cjs tests/wiring.test.cjs tests/monitor.test.cjs tests/missions2.test.cjs tests/era04.test.cjs tests/controls.test.cjs tests/undo.test.cjs tests/key.test.cjs tests/progress.test.cjs tests/progress-wiring.test.cjs tests/buttons.test.cjs tests/skins.test.cjs"
+    "test": "node --test tests/missions.test.cjs tests/par.test.cjs tests/portal-draw.test.cjs tests/desktop.test.cjs tests/desktop-exit.test.cjs tests/wiring.test.cjs tests/monitor.test.cjs tests/missions2.test.cjs tests/era04.test.cjs tests/controls.test.cjs tests/undo.test.cjs tests/key.test.cjs tests/progress.test.cjs tests/progress-wiring.test.cjs tests/buttons.test.cjs tests/skins.test.cjs tests/continue_ads.test.cjs"
   }
 }

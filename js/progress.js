@@ -4,6 +4,8 @@
   'use strict';
   const KEY = 'afterSchool99.progress.v1';
   const MAX_LEVEL = 5;
+  const CONTINUE_COST = 40;
+  const DAILY_AD_CAP = 5;
   // Bytes to reach level 2, 3, 4 and 5 (level 1 is free). Tuned so the first upgrade comes after 1-2 missions.
   const PRICES = [60, 150, 350, 700];
   const POWERS = [
@@ -11,7 +13,7 @@
     { id: 'shield', name: 'Antivirus', what: function (lv) { return lv <= 1 ? 'Locked: level 2 blocks 1 hit per mission' : (lv - 1) + ' hit(s) blocked per mission'; } },
     { id: 'boost', name: 'Byte Boost', what: function (lv) { return '+' + (lv - 1) * 25 + '% Bytes per mission'; } }
   ];
-  function blank() { return { bytes: 0, earned: 0, levels: { undo: 1, shield: 1, boost: 1 }, rolled: {}, rolls: 0 }; }
+  function blank() { return { bytes: 0, earned: 0, levels: { undo: 1, shield: 1, boost: 1 }, rolled: {}, rerolled: {}, rolls: 0, adDay: '', adCount: 0 }; }
   function clean(v) {
     const b = blank();
     if (!v || typeof v !== 'object') return b;
@@ -23,6 +25,9 @@
       if (Number.isSafeInteger(lv)) b.levels[p.id] = Math.max(1, Math.min(MAX_LEVEL, lv));
     });
     if (v.rolled && typeof v.rolled === 'object') for (const k in v.rolled) if (v.rolled[k] === true) b.rolled[k] = true;
+    if (v.rerolled && typeof v.rerolled === 'object') for (const r in v.rerolled) if (v.rerolled[r] === true) b.rerolled[r] = true;
+    if (typeof v.adDay === 'string') b.adDay = v.adDay;
+    if (Number.isSafeInteger(v.adCount) && v.adCount >= 0) b.adCount = Math.min(DAILY_AD_CAP, v.adCount);
     return b;
   }
   function load(storage) { try { return clean(JSON.parse(storage.getItem(KEY) || 'null')); } catch (_) { return blank(); } }
@@ -133,8 +138,95 @@
     return c;
   }
 
-  const api = { KEY: KEY, MAX_LEVEL: MAX_LEVEL, PRICES: PRICES, POWERS: POWERS, blank: blank, clean: clean, load: load, save: save,
+  /* ---------- Continue, 2x Bytes Claim, Bonus Dice Roll & Daily Ad Cap ---------- */
+  function todayKey(day) {
+    if (typeof day === 'string' && day.length > 0) return day;
+    const d = new Date();
+    return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+  }
+  function adsLeft(p, day) {
+    const c = clean(p), tk = todayKey(day);
+    return c.adDay === tk ? Math.max(0, DAILY_AD_CAP - c.adCount) : DAILY_AD_CAP;
+  }
+  function useAdSlot(p, day) {
+    const c = clean(p), tk = todayKey(day);
+    if (c.adDay !== tk) { c.adDay = tk; c.adCount = 0; }
+    if (c.adCount >= DAILY_AD_CAP) return { ok: false, reason: 'Daily ad limit reached (' + DAILY_AD_CAP + '/day)', p: c };
+    c.adCount += 1;
+    return { ok: true, p: c, left: DAILY_AD_CAP - c.adCount };
+  }
+  // Whether Sip can Continue on SIGNAL LOST: needs a previous step and must not have continued in this attempt yet.
+  function canContinue(attempt, p, day) {
+    if (!attempt || !attempt.prev || attempt.continued) return { ad: false, bytes: false };
+    const c = clean(p);
+    return { ad: adsLeft(c, day) > 0, bytes: c.bytes >= CONTINUE_COST };
+  }
+  // Rewinds the fatal move (counting the undone step so stars stay fair), grants +1 Antivirus shield (no extra Undo), and marks continued.
+  function applyContinue(prev, now, shields) {
+    if (!prev || !now || prev === now) return null;
+    const spent = (now.spent || 0) + Math.max(1, (now.moves || 0) - (prev.moves || 0));
+    const state = Object.assign({}, prev, { status: 'play', cause: '', events: ['continue'], spent: spent, continued: true });
+    return { state: state, shields: Math.max(0, shields | 0) + 1 };
+  }
+  // Spend 40 Bytes to Continue instead of watching an ad.
+  function spendContinueBytes(p, cost) {
+    const c = clean(p), need = cost === undefined ? CONTINUE_COST : (cost | 0);
+    if (c.bytes < need) return { ok: false, reason: 'Need ' + (need - c.bytes) + ' more Bytes', p: c };
+    c.bytes -= need;
+    return { ok: true, p: c };
+  }
+  // Claim 2x Bytes on MISSION CLEAR (once per mission clear attempt, uses 1 daily ad slot).
+  function claimDoubleBytes(p, baseBytes, claimedFlag, day) {
+    if (claimedFlag) return { ok: false, reason: '2x Bytes already claimed for this clear', p: clean(p) };
+    const slot = useAdSlot(p, day);
+    if (!slot.ok) return slot;
+    const bonus = Math.max(0, baseBytes | 0);
+    const next = addBytes(slot.p, bonus);
+    return { ok: true, bonus: bonus, p: next };
+  }
+  // Compare two dice prizes so a Bonus Roll never downgrades the first roll.
+  function prizeRank(pz) {
+    if (!pz || pz.kind === 'none') return 0;
+    if (pz.kind === 'bytes') return pz.bytes || 0;
+    if (pz.kind === 'level') return (pz.levels || 1) * 400 + (pz.bytes || 0);
+    if (pz.kind === 'all') return (pz.levels || 1) * 1500 + (pz.bytes || 0);
+    return 0;
+  }
+  // One optional Bonus Roll per Act trigger: rolls deterministic ad seed and applies any improvement over firstResult.
+  function rerollDiceFor(beforeRollBank, currentBank, trigger, floor, firstPrize, day) {
+    const cur = clean(currentBank);
+    if (!cur.rolled[trigger] || cur.rerolled[trigger]) return null;
+    const slot = useAdSlot(cur, day);
+    if (!slot.ok) return null;
+    const dice = roll(seedFor(trigger + '#ad', cur.rolls));
+    const pz = prize(dice, floor);
+    const improved = prizeRank(pz) > prizeRank(firstPrize);
+    let next;
+    if (improved && beforeRollBank) {
+      next = applyPrize(beforeRollBank, pz);
+      next.rolled = Object.assign({}, slot.p.rolled);
+      next.rerolled = Object.assign({}, slot.p.rerolled);
+      next.adDay = slot.p.adDay;
+      next.adCount = slot.p.adCount;
+      next.rolls = slot.p.rolls + 1;
+    } else {
+      next = slot.p;
+      next.rolls += 1;
+    }
+    next.rerolled[trigger] = true;
+    return { dice: dice, prize: improved ? pz : firstPrize, rolledPrize: pz, improved: improved, p: next };
+  }
+  // Cap stars at 2 when a run used Continue, so 3-star PERFECT ROUTE medals are always earned cleanly.
+  function capContinueStars(earnedStars, maxStars, continued) {
+    if (!continued) return earnedStars;
+    return Math.min(earnedStars, maxStars);
+  }
+
+  const api = { KEY: KEY, MAX_LEVEL: MAX_LEVEL, CONTINUE_COST: CONTINUE_COST, DAILY_AD_CAP: DAILY_AD_CAP, PRICES: PRICES, POWERS: POWERS,
+    blank: blank, clean: clean, load: load, save: save,
     undoCharges: undoCharges, shieldCharges: shieldCharges, price: price, upgrade: upgrade, missionBytes: missionBytes, addBytes: addBytes,
-    nextGoal: nextGoal, roll: roll, seedFor: seedFor, prize: prize, applyPrize: applyPrize, rollFor: rollFor, odds: odds, lowestPower: lowestPower };
+    nextGoal: nextGoal, roll: roll, seedFor: seedFor, prize: prize, applyPrize: applyPrize, rollFor: rollFor, odds: odds, lowestPower: lowestPower,
+    todayKey: todayKey, adsLeft: adsLeft, useAdSlot: useAdSlot, canContinue: canContinue, applyContinue: applyContinue,
+    spendContinueBytes: spendContinueBytes, claimDoubleBytes: claimDoubleBytes, prizeRank: prizeRank, rerollDiceFor: rerollDiceFor, capContinueStars: capContinueStars };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Progress = api;
 })(typeof window !== 'undefined' ? window : globalThis);

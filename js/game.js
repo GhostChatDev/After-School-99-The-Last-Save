@@ -47,6 +47,22 @@
   let bank = PROG ? PROG.load(safeStorage()) : null;
   function storeBank() { if (PROG) PROG.save(safeStorage(), bank); }
   let shields = 0;
+  let continuedThisAttempt = false;
+  let doubleClaimedThisClear = false;
+  const ADS = window.Ads || null;
+  function runRewardedAd(placement, onDone, onAbort) {
+    if (!ADS || !ADS.showRewardedAd) { if (onDone) onDone(); return; }
+    ADS.showRewardedAd({
+      placement: placement,
+      era04: story2,
+      ui: ui,
+      audio: audio,
+      getSound: function () { return save.sound; },
+      reduceMotion: reduceMotion,
+      onComplete: onDone,
+      onCancel: function (msg) { toast(msg || 'Sponsor break skipped: no reward.'); if (onAbort) onAbort(); }
+    });
+  }
   // Sip's skins (js/skins.js): Body and Trail, unlocked with Bytes, player level or achievements.
   const SKN = window.Skins || null;
   let skins = SKN ? SKN.load(safeStorage()) : null;
@@ -628,6 +644,7 @@
     L = LOGIC.parse(M.missions[i]);
     state = LOGIC.newGame(L); prev = null;
     undos = UNDO_CHARGES; powerLabel(); shields = 0;
+    continuedThisAttempt = false; doubleClaimedThisClear = false;
     // Upgrades: a higher Undo level gives more charges, Antivirus blocks hits.
     if (bank) { undos = PROG.undoCharges(bank); shields = PROG.shieldCharges(bank); powerLabel(); }
     mode = 'intro';
@@ -674,14 +691,48 @@
   const CAUSES = { wall: 'Sip bumped into a folder wall.', spike: 'A corrupt sector scrambled Sip.', door: 'The door is locked: find the key first.',
     gate: 'The floppy only opens once every spark is collected.', self: 'Sip tied itself in a knot.', dust: 'A dust bunny got in the way.',
     glitch: 'The glitch caught Sip.', virus: 'The virus crawled into Sip.', monitor: 'The Hall Monitor caught Sip in the hallway.' };
+  function applyContinueSuccess(msg) {
+    const res = PROG.applyContinue(prev, state, shields);
+    if (!res) return;
+    state = res.state; prev = null; shields = res.shields; continuedThisAttempt = true;
+    sfx('portal'); flash = 0.35; flashColor = '#8ef';
+    toast(msg || 'Continued! +1 Antivirus shield active.');
+    play();
+  }
+  function renderOverPanel() {
+    const opts = PROG && bank ? PROG.canContinue({ prev: prev, continued: continuedThisAttempt }, bank) : { ad: false, bytes: false };
+    const lines = [CAUSES[state.cause] || 'Sip lost the signal.', 'The last save remains. Try again?'];
+    if (opts.ad || opts.bytes) {
+      const left = PROG.adsLeft(bank);
+      lines.push('Continue from 1 step back (+1 Antivirus shield · caps this run at 2★ · ' + left + '/' + PROG.DAILY_AD_CAP + ' ad spots left today).');
+    }
+    const btns = [['TRY AGAIN', restart]];
+    if (opts.ad) {
+      btns.push(['CONTINUE (AD · +1 SHIELD)', function () {
+        runRewardedAd('continue', function () {
+          const slot = PROG.useAdSlot(bank);
+          if (!slot.ok) { toast(slot.reason); renderOverPanel(); return; }
+          bank = slot.p; storeBank();
+          applyContinueSuccess('Continued! +1 Antivirus shield (' + slot.left + ' ad spots left today)');
+        }, renderOverPanel);
+      }]);
+    }
+    if (opts.bytes) {
+      btns.push(['CONTINUE (◆ ' + PROG.CONTINUE_COST + ')', function () {
+        const sp = PROG.spendContinueBytes(bank);
+        if (!sp.ok) { sfx('back'); toast(sp.reason); return; }
+        bank = sp.p; storeBank();
+        applyContinueSuccess('Continued for ◆ ' + PROG.CONTINUE_COST + '! +1 Antivirus shield.');
+      }]);
+    }
+    panel('SIGNAL LOST', lines, btns.concat([['MENU', menu]]));
+  }
   function over() {
     mode = 'over';
     sfx('die'); shake = 18; flash = 0.6; flashColor = '#ff2f5a';
     const h = state.body[0], c = cellSize(), o = origin(c);
     burst(o[0] + h[0] * c + c / 2, o[1] + h[1] * c + c / 2, '#ff6e6e', 40, 3.5);
-    setTimeout(function () {
-      panel('SIGNAL LOST', [CAUSES[state.cause] || 'Sip lost the signal.', 'The last save remains. Try again?'], [['TRY AGAIN', restart], ['MENU', menu]]);
-    }, reduceMotion ? 0 : 650);
+    setTimeout(renderOverPanel, reduceMotion ? 0 : 650);
   }
   function clear() {
     mode = 'clear';
@@ -689,7 +740,8 @@
     const i = missionIndex;
     const taken = LOGIC.stepsTaken(state); // undone steps count too, so Undo never buys stars
     const best = par[i] || taken;
-    const earned = 2 + state.total + (taken <= best + 4 ? 3 : taken <= best * 1.5 ? 1 : 0);
+    const rawStars = 2 + state.total + (taken <= best + 4 ? 3 : taken <= best * 1.5 ? 1 : 0);
+    const earned = PROG ? PROG.capContinueStars(rawStars, 2 + state.total + 1, continuedThisAttempt) : rawStars;
     const p = prog();
     const first = !p.best[i];
     save.stars += earned;
@@ -699,15 +751,17 @@
     const card = el('div', 'memory-card');
     card.appendChild(el('h3', '', 'MEMORY SAVED'));
     card.appendChild(el('p', '', M.missions[i].outro));
-    const lines = ['✦ +' + earned + ' stars' + (taken <= best + 4 ? '  PERFECT ROUTE!' : '') + '   steps ' + taken + (par[i] ? ' (shortest route ' + par[i] + ')' : '') + (first ? '' : '   best ' + p.best[i])];
+    const starNote = continuedThisAttempt ? ' (Continue used · 2★ cap)' : (taken <= best + 4 ? '  PERFECT ROUTE!' : '');
+    const lines = ['✦ +' + earned + ' stars' + starNote + '   steps ' + taken + (par[i] ? ' (shortest route ' + par[i] + ')' : '') + (first ? '' : '   best ' + p.best[i])];
     const last = i === M.missions.length - 1;
     // Bytes for this clear, and the next upgrade to aim for, so there is always one more goal.
-    let trigger = null, floor = null;
+    let trigger = null, floor = null, got = 0, byteLineIdx = -1;
     if (bank) {
-      const got = PROG.missionBytes(bank, state.total, taken <= best + 4, first);
+      got = PROG.missionBytes(bank, state.total, !continuedThisAttempt && taken <= best + 4, first);
       bank = PROG.addBytes(bank, got); storeBank();
       const freshSkins = syncSkins();
       const goal = PROG.nextGoal(bank);
+      byteLineIdx = lines.length;
       lines.push('◆ +' + got + ' Bytes  (◆ ' + bank.bytes + ')' + (goal ? (bank.bytes >= goal.cost ? '  ' + goal.name + ' Lv ' + goal.level + ' ready in UPGRADES!' : '  next: ' + goal.name + ' Lv ' + goal.level + ' at ◆ ' + goal.cost) : ''));
       if (freshSkins.length) { lines.push('NEW SKIN: ' + freshSkins.join(', ') + '! Wear it in SKINS.'); sfx('buy'); }
       // The end of an act (the first time) earns a roll of the Three Dice of Fortune. Act I's first roll is the big one.
@@ -721,9 +775,29 @@
     const goOn = last ? [story2 ? 'THE LAST BELL' : 'THE LAST SAVE', ending] : ['NEXT MISSION', function () { intro(i + 1); }];
     const first1 = trigger ? ['ROLL THE DICE OF FORTUNE', function () { dice(trigger, floor, goOn); }] : goOn;
     if (trigger) lines.push('Act finished! You earned a roll of the Three Dice of Fortune.');
-    setTimeout(function () {
-      panel('MISSION CLEAR', lines, last && !trigger ? [first1] : [first1, ['REPLAY', restart], ['MENU', menu]], { extra: card });
-    }, reduceMotion ? 0 : 500);
+    function showClearPanel() {
+      const btns = [first1];
+      if (PROG && bank && got > 0 && !doubleClaimedThisClear && PROG.adsLeft(bank) > 0) {
+        btns.push(['2× BYTES (+◆ ' + got + ' · AD)', function () {
+          runRewardedAd('double', function () {
+            const c = PROG.claimDoubleBytes(bank, got, doubleClaimedThisClear);
+            if (!c.ok) { toast(c.reason); showClearPanel(); return; }
+            doubleClaimedThisClear = true;
+            bank = c.p; storeBank();
+            const fresh2 = syncSkins();
+            const goal2 = PROG.nextGoal(bank);
+            if (byteLineIdx >= 0) {
+              lines[byteLineIdx] = '◆ +' + (got * 2) + ' Bytes (2× claimed! · ◆ ' + bank.bytes + ')' + (goal2 ? (bank.bytes >= goal2.cost ? '  ' + goal2.name + ' Lv ' + goal2.level + ' ready in UPGRADES!' : '  next: ' + goal2.name + ' Lv ' + goal2.level + ' at ◆ ' + goal2.cost) : '');
+            }
+            if (fresh2.length) lines.push('NEW SKIN: ' + fresh2.join(', ') + '! Wear it in SKINS.');
+            sfx('buy'); toast('2× Bytes! +◆ ' + c.bonus);
+            showClearPanel();
+          }, showClearPanel);
+        }]);
+      }
+      panel('MISSION CLEAR', lines, btns.concat(!last || trigger ? [['REPLAY', restart], ['MENU', menu]] : []), { extra: card });
+    }
+    setTimeout(showClearPanel, reduceMotion ? 0 : 500);
   }
 
   /* ---------- the Three Dice of Fortune and the Upgrades screen ---------- */
@@ -740,13 +814,31 @@
       : ['Roll 3 dice. The total picks your prize. Nothing is ever taken away.'];
     lines.push('3-5 nothing ' + o.none + '% · 6-8 +50◆ ' + o.b50 + '% · 9-12 +150◆ ' + o.b150 + '% · 13-15 +1 level ' + o.l1 + '% · 16-17 +2 levels ' + o.l2 + '% · 18 every power +1 ' + o.all + '% · triples double it');
     panel('THREE DICE OF FORTUNE', lines, [['ROLL', function () {
+      const beforeBank = PROG.clean(bank);
       const r = PROG.rollFor(bank, trigger, floor);
       if (!r) { goOn[1](); return; }
-      bank = r.p; storeBank();
+      bank = r.p; storeBank(); syncSkins();
+      let currentDice = r.dice;
+      let currentPrize = r.prize;
       const box = ui.querySelector('.dice-row');
       let n = 0;
       const show = function () {
-        panel('THREE DICE OF FORTUNE', ['Total ' + r.prize.total + ': ' + r.prize.label + '!', lvLine()], [[goOn[0], goOn[1]], ['UPGRADES', upgrades]], { extra: diceRow(r.dice) });
+        const btns = [[goOn[0], goOn[1]], ['UPGRADES', upgrades]];
+        if (!bank.rerolled[trigger] && PROG.adsLeft(bank) > 0) {
+          btns.splice(1, 0, ['BONUS ROLL (AD · KEEP HIGHER)', function () {
+            runRewardedAd('reroll', function () {
+              const rr = PROG.rerollDiceFor(beforeBank, bank, trigger, floor, currentPrize);
+              if (!rr) { toast('Bonus roll unavailable.'); show(); return; }
+              bank = rr.p; storeBank(); syncSkins();
+              currentDice = rr.dice;
+              currentPrize = rr.prize;
+              sfx('last'); flash = 0.35; flashColor = '#ffd76e';
+              toast(rr.improved ? 'Bonus Roll upgraded your prize: ' + rr.prize.label + '!' : 'Rolled ' + rr.rolledPrize.total + ': kept your higher first prize!');
+              show();
+            }, show);
+          }]);
+        }
+        panel('THREE DICE OF FORTUNE', ['Total ' + currentPrize.total + ': ' + currentPrize.label + '!', lvLine()], btns, { extra: diceRow(currentDice) });
         sfx('last'); flash = 0.35; flashColor = '#ffd76e';
       };
       if (reduceMotion || !box) { show(); return; }
