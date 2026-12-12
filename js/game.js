@@ -47,6 +47,18 @@
   let bank = PROG ? PROG.load(safeStorage()) : null;
   function storeBank() { if (PROG) PROG.save(safeStorage(), bank); }
   let shields = 0;
+  // Sip's skins (js/skins.js): Body and Trail, unlocked with Bytes, player level or achievements.
+  const SKN = window.Skins || null;
+  let skins = SKN ? SKN.load(safeStorage()) : null;
+  function storeSkins() { if (SKN) SKN.save(safeStorage(), skins); }
+  function skinCtx() { return { earned: bank ? bank.earned : 0, finished1: !!save.done }; }
+  // Unlock every epic/legend skin whose rule is met; returns the names that just unlocked.
+  function syncSkins() {
+    if (!SKN || !skins) return [];
+    const r = SKN.sync(skins, skinCtx());
+    skins = r.s; if (r.fresh.length) storeSkins();
+    return r.fresh;
+  }
 
   /* ---------- DOM ---------- */
   const screen = document.getElementById('screen');
@@ -273,17 +285,27 @@
     for (let i = pos.length - 1; i >= 0; i--) {
       const w = c * (i === 0 ? 0.44 : 0.36 - Math.min(0.12, i * 0.006));
       const hue = (t / 20 + i * 18) % 360;
-      g.fillStyle = i === 0 ? '#b8ff9a' : 'hsl(' + (120 + Math.sin(i / 2 + t / 400) * 30) + ',70%,' + (58 - (i % 2) * 8) + '%)';
-      if (save.face === 'crt' && i) g.fillStyle = 'hsl(' + hue + ',80%,65%)';
+      const skinFill = SKN && skins ? SKN.bodyFill(skins.body, i, t) : null;
+      g.fillStyle = skinFill || (i === 0 ? '#b8ff9a' : 'hsl(' + (120 + Math.sin(i / 2 + t / 400) * 30) + ',70%,' + (58 - (i % 2) * 8) + '%)');
+      if (!skinFill && save.face === 'crt' && i) g.fillStyle = 'hsl(' + hue + ',80%,65%)';
       g.fillRect(pos[i][0] - w, pos[i][1] - w, w * 2, w * 2);
+      const mark = SKN && skins ? SKN.trailMark(skins.trail, i, t) : null;
+      if (mark && i > 0) {
+        const tc = SKN.find(skins.trail).color, ms = mark[2] * c;
+        g.save(); g.fillStyle = tc; g.globalAlpha = 0.85;
+        g.fillRect(pos[i][0] + mark[0] * c - ms / 2, pos[i][1] + mark[1] * c - ms / 2, ms, ms);
+        g.restore();
+        g.fillStyle = skinFill || g.fillStyle;
+      }
       // Join neighbours, but never across a portal (pose.links is false there).
       if (pose.links[i]) {
         g.fillRect(Math.min(pos[i][0], pos[i + 1][0]) - w * 0.8, Math.min(pos[i][1], pos[i + 1][1]) - w * 0.8,
           Math.abs(pos[i][0] - pos[i + 1][0]) + w * 1.6, Math.abs(pos[i][1] - pos[i + 1][1]) + w * 1.6);
       }
     }
-    g.shadowColor = '#9fe870'; g.shadowBlur = 14;
-    g.fillStyle = '#d4ffbe';
+    const headSkin = SKN && skins ? SKN.bodyFill(skins.body, 0, t) : null;
+    g.shadowColor = (SKN && skins && SKN.headGlow(skins.body)) || '#9fe870'; g.shadowBlur = 14;
+    g.fillStyle = headSkin || '#d4ffbe';
     const hw = c * 0.44;
     g.fillRect(pos[0][0] - hw, pos[0][1] - hw, hw * 2, hw * 2);
     g.shadowBlur = 0;
@@ -504,6 +526,7 @@
     if (save.unlocked > 1 && !save.done) buttons.push(['CONTINUE: MISSION ' + save.unlocked, function () { intro(save.unlocked - 1); }]);
     buttons.push([save.unlocked > 1 ? 'NEW GAME' : 'START', function () { intro(0); }]);
     if (bank) buttons.push(['UPGRADES ◆ ' + bank.bytes, upgrades]);
+    if (skins) { syncSkins(); buttons.push(['SKINS ' + (skins.owned.length - 2) + '/' + (SKN.ALL.length - 2), skinScreen]); }
     buttons.push(['DESKTOP (LEVEL SELECT)', desktop]);
     buttons.push(['FACE CLOSET', closet]);
     buttons.push(['THE STORY', story]);
@@ -683,8 +706,10 @@
     if (bank) {
       const got = PROG.missionBytes(bank, state.total, taken <= best + 4, first);
       bank = PROG.addBytes(bank, got); storeBank();
+      const freshSkins = syncSkins();
       const goal = PROG.nextGoal(bank);
       lines.push('◆ +' + got + ' Bytes  (◆ ' + bank.bytes + ')' + (goal ? (bank.bytes >= goal.cost ? '  ' + goal.name + ' Lv ' + goal.level + ' ready in UPGRADES!' : '  next: ' + goal.name + ' Lv ' + goal.level + ' at ◆ ' + goal.cost) : ''));
+      if (freshSkins.length) { lines.push('NEW SKIN: ' + freshSkins.join(', ') + '! Wear it in SKINS.'); sfx('buy'); }
       // The end of an act (the first time) earns a roll of the Three Dice of Fortune. Act I's first roll is the big one.
       const actNo = M.acts.findIndex(function (a, k) { const nx = M.acts[k + 1]; return i >= a.from && (nx ? i === nx.from - 1 : last); });
       if (actNo >= 0) {
@@ -758,8 +783,46 @@
     });
     panel('UPGRADES', ['◆ ' + bank.bytes + ' Bytes. Earn them by clearing missions; never sold.'], [['BACK', title]], { extra: list });
   }
+  // The Skins screen: a player level bar, then Body and Trail cards. Buy common/rare with Bytes; epic and legend are earned.
+  function skinScreen() {
+    mode = 'title';
+    syncSkins();
+    const earnedBytes = bank ? bank.earned : 0, lv = SKN.playerLevel(earnedBytes);
+    const wrap = el('div', 'skin-wrap');
+    const bar = el('div', 'level-bar');
+    const fill = el('i'); fill.style.width = Math.round(SKN.levelProgress(earnedBytes) * 100) + '%';
+    bar.appendChild(fill); bar.setAttribute('aria-hidden', 'true');
+    wrap.appendChild(bar);
+    function group(label, list, slotName) {
+      wrap.appendChild(el('h3', 'skin-h', label));
+      const row = el('div', 'skin-list');
+      list.forEach(function (sk) {
+        const own = skins.owned.indexOf(sk.id) >= 0, wearing = skins[slotName] === sk.id;
+        const b = el('button', 'skin-card ' + sk.tier + (wearing ? ' current' : ''));
+        b.type = 'button';
+        const sw = el('span', 'swatch'); sw.style.background = sk.color || '#9fe870'; sw.setAttribute('aria-hidden', 'true');
+        b.appendChild(sw);
+        b.appendChild(el('b', '', sk.name));
+        b.appendChild(el('small', '', own ? (wearing ? 'WEARING' : 'OWNED') : (sk.tier === 'epic' || sk.tier === 'legend' ? 'EARN: ' : 'BUY: ') + sk.how));
+        b.addEventListener('click', function () {
+          if (own) { skins = SKN.equip(skins, sk.id).s; storeSkins(); sfx('select'); toast(sk.name + ' on'); skinScreen(); return; }
+          const r = SKN.buy(skins, bank ? bank.bytes : 0, sk.id);
+          if (!r.ok) { sfx('back'); toast(r.reason); return; }
+          skins = SKN.equip(r.s, sk.id).s; bank.bytes = r.bytes; storeBank(); storeSkins(); syncSkins();
+          sfx('buy'); toast(sk.name + ' unlocked!'); skinScreen();
+        });
+        row.appendChild(b);
+      });
+      wrap.appendChild(row);
+    }
+    group('BODY', SKN.BODIES, 'body');
+    group('TRAIL', SKN.TRAILS, 'trail');
+    panel('SKINS', ['Player level ' + lv + '/' + SKN.MAX_LEVEL + '   ◆ ' + (bank ? bank.bytes : 0) + ' Bytes', 'Level up by earning Bytes. Epic skins come with levels, legends with achievements.'], [['BACK', title]], { extra: wrap, wide: true });
+  }
   function ending() {
     mode = 'ending'; if (!story2) save.done = true; store();
+    const endSkins = syncSkins(); // finishing Story 1 unlocks the Clean Install skin
+    if (endSkins.length) setTimeout(function () { toast('NEW SKIN: ' + endSkins.join(', ') + '!'); }, 600);
     if (audio) audio.play('ending');
     panel(story2 ? '3:29 PM' : '11:59 PM', M.ending, [['TITLE', title]], { type: true, wide: true });
   }
