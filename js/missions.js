@@ -213,6 +213,10 @@
     return a;
   }
 
-  const api = { missions: missions, ending: ending, opening: opening, acts: acts, actOf: actOf };
+  // The shortest winning route of each mission, in moves (for the star rating). Worked out once by
+  // Logic.solve and checked by tests/par.test.cjs, so the game never runs the slow search while you play.
+  const par = [26, 28, 29, 21, 28, 25, 41, 31, 56, 71, 44, 45, 36, 52, 72, 46];
+
+  const api = { missions: missions, ending: ending, opening: opening, acts: acts, actOf: actOf, par: par };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Missions = api;
 })(typeof window !== 'undefined' ? window : globalThis);
