@@ -440,14 +440,38 @@
     panel('NOV 23, 1999', M.opening, [['BEGIN', function () { title(); }], ['SKIP', title]], { type: true, wide: true });
   }
   // Story 2: its one screen of story (BEGIN or SKIP), then its mission list.
+  // The console and theme follow the story: FC-99 family computer (1999) or FC-04 POCKET handheld (2004).
+  const ERAS = {
+    '99': { brand: 'FAMILY COMPUTER', model: 'FC-99 <i>turbo</i>', date: 'NOV 23, 1999', tag: "AS '99" },
+    '04': { brand: 'POCKET', model: 'FC-04 <i>pocket</i>', date: 'APR 2004', tag: "AS '04" }
+  };
+  function setEra(is2004) {
+    const e = ERAS[is2004 ? '04' : '99'];
+    document.body.classList.toggle('era-04', is2004);
+    const brand = document.querySelector('.brand'), model = document.querySelector('.model'), dl = document.getElementById('dateLabel');
+    const tag = document.querySelector('.masthead span:nth-child(2)');
+    if (brand) brand.textContent = e.brand;
+    if (model) model.innerHTML = e.model;
+    if (dl) dl.textContent = e.date;
+    if (tag) tag.textContent = e.tag;
+    const theme = document.querySelector('meta[name="theme-color"]');
+    if (theme) theme.setAttribute('content', is2004 ? '#0d1a2b' : '#151328');
+  }
   function storyTwo() {
     if (!M2) return;
     story2 = true; M = M2;
+    setEra(true);
+    mode = 'boot';
+    panel('FC-04 POCKET OS v2.4', ['Wi-Fi: LIBRARY-NET connected', 'Card slot: 1 floppy adapter found', 'Loading SIP.EXE (2004 edition)', 'PRESS START'],
+      [['START', storyTwoOpening], ['BACK', title]], { type: true });
+  }
+  function storyTwoOpening() {
     mode = 'story';
     panel(M2.date + ': ' + M2.subtitle, M2.opening, [['BEGIN', missionsFallback], ['SKIP', missionsFallback]], { type: true, wide: true });
   }
   function title() {
     story2 = false; M = M1;
+    setEra(false);
     mode = 'title';
     if (audio) audio.play('title');
     const buttons = [];
