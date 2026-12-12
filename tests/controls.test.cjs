@@ -20,10 +20,10 @@ test('game wires B to Undo with a key and a tap', () => {
   assert.match(js, /undos = UNDO_CHARGES; powerLabel\(\)/, 'charges must reset each mission');
 });
 
-test('handheld SELECT and PAUSE pills are shown with their labels and wired up', () => {
+test('handheld SELECT and START pills are shown with their labels and wired up', () => {
   const html = read('index.html');
   assert.ok(html.includes('id="selectButton"') && html.includes('<span>SELECT</span>'), 'SELECT pill missing');
-  assert.ok(html.includes('id="pauseButton"') && html.includes('<span>PAUSE</span>'), 'PAUSE pill missing');
+  assert.ok(html.includes('id="startButton"') && html.includes('<span>START</span>'), 'START pill missing (it replaced PAUSE at the person\'s request)');
   assert.match(read('js/game.js'), /getElementById\('selectButton'\)\.addEventListener\('click'/);
   assert.doesNotMatch(read('css/controls.css'), /pause-button span\{display:none\}/, 'PAUSE label must stay visible');
 });

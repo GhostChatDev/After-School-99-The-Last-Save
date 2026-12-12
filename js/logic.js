@@ -217,6 +217,12 @@
   // Steps the player really took, undone ones included: used for the HUD, stars and best routes.
   function stepsTaken(s) { return s.moves + (s.spent || 0); }
 
-  const api = { DIRS: DIRS, parse: parse, cell: cell, newGame: newGame, step: step, undo: undo, stepsTaken: stepsTaken, solve: solve, key: key, pipPose: pipPose, monitorSees: monitorSees, MONITOR_SIGHT: MONITOR_SIGHT };
+  // What a square looks like right now: the key is gone once Sip has it (an Undo puts it back).
+  function shownTile(L, s, x, y) {
+    const c = cell(L, x, y);
+    return (c === 'K' && s && s.hasKey) ? '.' : c;
+  }
+
+  const api = { DIRS: DIRS, parse: parse, cell: cell, shownTile: shownTile, newGame: newGame, step: step, undo: undo, stepsTaken: stepsTaken, solve: solve, key: key, pipPose: pipPose, monitorSees: monitorSees, MONITOR_SIGHT: MONITOR_SIGHT };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Logic = api;
 })(typeof self !== 'undefined' ? self : this);
