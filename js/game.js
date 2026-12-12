@@ -336,7 +336,7 @@
     g.fillStyle = pal.bg; g.fillRect(0, 0, W, H);
     if (shake > 0 && !reduceMotion) { g.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); shake *= 0.86; if (shake < 0.5) shake = 0; }
     const c = cellSize(), o = origin(c);
-    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) drawTile(L.grid[y][x], x, y, c, o[0], o[1], t, pal);
+    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) drawTile(LOGIC.shownTile(L, state, x, y), x, y, c, o[0], o[1], t, pal);
     L.frags.forEach(function (p, i) { if (!(state.mask & (1 << i))) drawSpark(p[0], p[1], c, o[0], o[1], t, i); });
     for (const b of state.bugs) drawEnemy(b, c, o[0], o[1], t, mode === 'play' ? ease : 1);
     drawPip(c, o[0], o[1], t, mode === 'play' ? ease : 1);
