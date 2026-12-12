@@ -52,6 +52,7 @@ What exists today (read in the code):
 ## 4. Sip's abilities (level 1-5, bought with Bytes)
 
 They work **in Overtime only**. Story missions keep plain Sip, so their stars and "winnable" tests stay fair. You can see the levels in the story but can't use them there.
+The one exception, already built: the **B button Undo** (1 per mission) works in the story, because you asked for a power-up button. It never makes stars cheaper: the undone step still counts toward the step total (`Logic.undo` and `Logic.stepsTaken`, tested in tests/undo.test.cjs). Decision 2 below still decides whether the *levelled* abilities reach the story.
 
 | Ability | Lv 1 | Lv 5 | What it feels like |
 |---|---|---|---|

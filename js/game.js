@@ -290,7 +290,7 @@
     text('MISSION ' + (missionIndex + 1) + '/' + M.missions.length, 14, HUD / 2, 16, pal.text);
     text(L.title.toUpperCase(), W / 2, HUD / 2, 16, pal.glow, 'center');
     const keyBit = L.def.map.join('').indexOf('K') >= 0 ? (state.hasKey ? '  KEY ✓' : '  KEY …') : '';
-    text('✦ ' + state.got + '/' + state.total + keyBit + '   STEPS ' + state.moves, W - 14, HUD / 2, 16, '#ffd76e', 'right');
+    text('✦ ' + state.got + '/' + state.total + keyBit + '   STEPS ' + LOGIC.stepsTaken(state), W - 14, HUD / 2, 16, '#ffd76e', 'right');
     // Act III runs against the clock: one step is one second toward 00:00 01/01/2000.
     if (window.Desktop && window.Desktop.isActThree(missionIndex)) {
       const cd = window.Desktop.countdownTo2000(missionIndex, state.moves || 0);
@@ -621,18 +621,19 @@
     mode = 'clear';
     sfx('win'); flash = 0.5; flashColor = '#d4ffbe';
     const i = missionIndex;
-    const best = par[i] || state.moves;
-    const earned = 2 + state.total + (state.moves <= best + 4 ? 3 : state.moves <= best * 1.5 ? 1 : 0);
+    const taken = LOGIC.stepsTaken(state); // undone steps count too, so Undo never buys stars
+    const best = par[i] || taken;
+    const earned = 2 + state.total + (taken <= best + 4 ? 3 : taken <= best * 1.5 ? 1 : 0);
     const p = prog();
     const first = !p.best[i];
     save.stars += earned;
-    p.best[i] = Math.min(p.best[i] || Infinity, state.moves);
+    p.best[i] = Math.min(p.best[i] || Infinity, taken);
     if (i + 1 < M.missions.length) p.unlocked = Math.max(p.unlocked, i + 2);
     store();
     const card = el('div', 'memory-card');
     card.appendChild(el('h3', '', 'MEMORY SAVED'));
     card.appendChild(el('p', '', M.missions[i].outro));
-    const lines = ['✦ +' + earned + ' stars' + (state.moves <= best + 4 ? '  PERFECT ROUTE!' : '') + '   steps ' + state.moves + (par[i] ? ' (shortest route ' + par[i] + ')' : '') + (first ? '' : '   best ' + p.best[i])];
+    const lines = ['✦ +' + earned + ' stars' + (taken <= best + 4 ? '  PERFECT ROUTE!' : '') + '   steps ' + taken + (par[i] ? ' (shortest route ' + par[i] + ')' : '') + (first ? '' : '   best ' + p.best[i])];
     const last = i === M.missions.length - 1;
     setTimeout(function () {
       panel('MISSION CLEAR', lines, last ? [[story2 ? 'THE LAST BELL' : 'THE LAST SAVE', ending]] : [['NEXT MISSION', function () { intro(i + 1); }], ['REPLAY', restart], ['MENU', menu]], { extra: card });
@@ -679,7 +680,7 @@
     if (mode !== 'play') { toast('B: Undo works while you play'); return; }
     if (undos < 1) { toast('No Undo left in this mission'); return; }
     if (!prev) { toast('Nothing to undo yet: take a step first'); return; }
-    state = prev; prev = null; undos--; stepAt = performance.now() - STEP_MS;
+    state = LOGIC.undo(prev, state); prev = null; undos--; stepAt = performance.now() - STEP_MS;
     powerLabel(); sfx('portal'); flash = 0.2; flashColor = '#a9b6f2';
     if (audio) audio.setTension(nearGlitch());
     toast('Undo! One step back (' + undos + ' left)');
