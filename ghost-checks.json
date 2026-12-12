@@ -1,0 +1,4 @@
+{"checks":[
+{"item":3,"for":"the menu has a way to start Story 2 and it opens with its one-screen story, skippable","steps":[{"click":"START"},{"wait":800},{"click":"SKIP"},{"wait":500},{"click":"STORY 2: AFTER SCHOOL '04"},{"see":"FC-04 POCKET OS"},{"shot":"Story 2 boot on the FC-04 POCKET"},{"click":"START"},{"see":"SOMEBODY WROTE BACK"},{"click":"SKIP"},{"see":"Overdue Books"}]},
+{"item":4,"size":"phone","for":"Story 2 boards use the 2004 colours","steps":[{"click":"START"},{"wait":800},{"click":"SKIP"},{"wait":500},{"click":"STORY 2: AFTER SCHOOL '04"},{"click":"START"},{"click":"SKIP"},{"see":"POCKET"},{"shot":"Story 2 mission list on a phone"}]}
+]}

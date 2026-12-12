@@ -387,6 +387,10 @@
     ui.hidden = false;
   }
   function hidePanel() { stopTyping(); ui.innerHTML = ''; ui.hidden = true; }
+  // A tap anywhere on a typing screen shows all its text at once, so no tap is ever ignored.
+  ui.addEventListener('pointerup', function (e) {
+    if (typing && !(e.target && e.target.closest && e.target.closest('button'))) { stopTyping(); sfx('move'); }
+  });
   function typeLines(box, lines) {
     let li = 0, ci = 0, p = el('p', 'typing');
     box.appendChild(p);
