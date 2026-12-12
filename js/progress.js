@@ -91,6 +91,8 @@
     const n = slot.p; n.undoStock += UNDO_PACK;
     return { ok: true, p: n, left: slot.left };
   }
+  // The stock can't take another full pack: the shop's ad button must be disabled too (an ad must never pay nothing).
+  function undoStockFull(p) { return clean(p).undoStock + UNDO_PACK > MAX_UNDO_STOCK; }
   function price(p, id) { const lv = p.levels[id]; return lv >= MAX_LEVEL ? null : PRICES[lv - 1]; }
   function upgrade(p, id) {
     const cost = price(p, id);
@@ -281,7 +283,7 @@
 
   const api = { KEY: KEY, MAX_LEVEL: MAX_LEVEL, CONTINUE_COST: CONTINUE_COST, DAILY_AD_CAP: DAILY_AD_CAP, PRICES: PRICES, POWERS: POWERS,
     SKILLS: SKILLS, SKILL_USES: SKILL_USES, MAX_EQUIPPED: MAX_EQUIPPED, UNDO_PACK: UNDO_PACK, UNDO_PACK_COST: UNDO_PACK_COST, MAX_UNDO_STOCK: MAX_UNDO_STOCK, DEFAULT_LOADOUT: DEFAULT_LOADOUT,
-    has: has, skill: skill, toggleSkill: toggleSkill, buyUndoPack: buyUndoPack, buyUndoPackAd: buyUndoPackAd,
+    has: has, skill: skill, toggleSkill: toggleSkill, buyUndoPack: buyUndoPack, buyUndoPackAd: buyUndoPackAd, undoStockFull: undoStockFull,
     blank: blank, clean: clean, load: load, save: save,
     undoCharges: undoCharges, shieldCharges: shieldCharges, price: price, upgrade: upgrade, missionBytes: missionBytes, addBytes: addBytes,
     nextGoal: nextGoal, roll: roll, seedFor: seedFor, prize: prize, applyPrize: applyPrize, rollFor: rollFor, odds: odds, lowestPower: lowestPower,

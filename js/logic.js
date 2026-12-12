@@ -125,7 +125,9 @@
     const die = function (cause) { n.status = 'dead'; n.cause = cause; n.events.push('die'); return n; };
     const c = cell(L, nx, ny);
     // Phase skill: an armed phase lets Pip pass through ONE wall (the charge is spent on use).
-    if (c === '#' && (s.phase || 0) > 0) { n.phase = s.phase - 1; n.events.push('phase'); }
+    // Only a wall INSIDE the board can be phased: the outer border stays solid, so Pip can never leave the map.
+    const inBoard = nx >= 0 && ny >= 0 && nx < L.w && ny < L.h;
+    if (c === '#' && (s.phase || 0) > 0 && inBoard) { n.phase = s.phase - 1; n.events.push('phase'); }
     else if (c === '#') return die('wall');
     if (c === 'x') return die('spike');
     if (c === 'D' && !s.hasKey) return die('door');
@@ -235,12 +237,21 @@
       hasKey: before.hasKey, opened: before.opened, status: 'play', cause: '', events: ['undo'] });
   }
 
+  // Chained Undo: rewind one entry of the move history (Pip only; enemies keep their moves).
+  // history holds the states BEFORE each move, oldest first. Returns { state, hist } or null.
+  function undoChain(history, now) {
+    if (!history || !history.length || !now) return null;
+    const back = undoPip(history[history.length - 1], now);
+    if (!back) return null;
+    return { state: back, hist: history.slice(0, -1) };
+  }
+
   // What a square looks like right now: the key is gone once Sip has it (an Undo puts it back).
   function shownTile(L, s, x, y) {
     const c = cell(L, x, y);
     return (c === 'K' && s && s.hasKey) ? '.' : c;
   }
 
-  const api = { DIRS: DIRS, parse: parse, cell: cell, shownTile: shownTile, newGame: newGame, step: step, undo: undo, undoPip: undoPip, stepsTaken: stepsTaken, solve: solve, key: key, pipPose: pipPose, monitorSees: monitorSees, MONITOR_SIGHT: MONITOR_SIGHT };
+  const api = { DIRS: DIRS, parse: parse, cell: cell, shownTile: shownTile, newGame: newGame, step: step, undo: undo, undoPip: undoPip, undoChain: undoChain, stepsTaken: stepsTaken, solve: solve, key: key, pipPose: pipPose, monitorSees: monitorSees, MONITOR_SIGHT: MONITOR_SIGHT };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Logic = api;
 })(typeof self !== 'undefined' ? self : this);
