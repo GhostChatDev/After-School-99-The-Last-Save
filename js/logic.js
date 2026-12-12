@@ -1,8 +1,9 @@
 /* Pure game rules (no DOM): used by the game and by the solvability tests.
    Map legend: # wall . floor P start o memory K key D door E exit 1 2 portals x corrupt sector
    Enemies:  h v  dust bunnies: patrol a straight line, turn round at walls (every move)
-             g    glitch: hunts Pip. Every second move it steps one square toward Pip's head; Pip's body blocks it
+             g    glitch: hunts Sip. Every second move it steps one square toward Sip's head; Sip's body blocks it
              r    virus: crawls along the walls (keeps a wall on its left), every move
+             m n  hall monitor (Story 2): patrols like a dust bunny; steps toward Sip when Sip is in its line of sight
    Every enemy is predictable (no randomness), so the tests can prove each mission can be won. */
 (function (root) {
   'use strict';
@@ -22,6 +23,8 @@
         else if (c === 'v') { L.bugs.push({ kind: 'dust', x: x, y: y, dx: 0, dy: 1 }); c = '.'; }
         else if (c === 'g') { L.bugs.push({ kind: 'glitch', x: x, y: y, dx: 0, dy: 0 }); c = '.'; }
         else if (c === 'r') { L.bugs.push({ kind: 'virus', x: x, y: y, dx: 1, dy: 0 }); c = '.'; }
+        else if (c === 'm') { L.bugs.push({ kind: 'monitor', x: x, y: y, dx: 1, dy: 0 }); c = '.'; }
+        else if (c === 'n') { L.bugs.push({ kind: 'monitor', x: x, y: y, dx: 0, dy: 1 }); c = '.'; }
         else if (c === 'o') L.frags.push([x, y]);
         else if (c === '1' || c === '2') L.portals[c] = [x, y];
         else if (c === 'E') L.exit = [x, y];
@@ -71,7 +74,32 @@
     return o;
   }
 
-  // The glitch steps toward Pip's head, along the longer gap first; Pip's body and other enemies block it.
+  // Hall Monitor (Story 2): patrols like a dust bunny, but if Sip's head is in a straight line within
+  // MONITOR_SIGHT squares with nothing in between (no wall, door, spike, Sip's body), it steps one square toward Sip.
+  const MONITOR_SIGHT = 3;
+  function monitorSees(L, b, head, body) {
+    const ddx = head[0] - b.x, ddy = head[1] - b.y;
+    if ((ddx !== 0 && ddy !== 0) || (ddx === 0 && ddy === 0)) return null;
+    const dist = Math.abs(ddx) + Math.abs(ddy);
+    if (dist > MONITOR_SIGHT) return null;
+    const sx = Math.sign(ddx), sy = Math.sign(ddy);
+    for (let k = 1; k < dist; k++) {
+      const x = b.x + sx * k, y = b.y + sy * k;
+      if (blockedForBug(L, x, y) || onBody(body, x, y, 1)) return null;
+    }
+    return [sx, sy];
+  }
+  function moveMonitor(L, b, head, body, taken) {
+    const d = monitorSees(L, b, head, body);
+    if (d && !taken.has((b.x + d[0]) + ',' + (b.y + d[1]))) {
+      return { kind: b.kind, x: b.x + d[0], y: b.y + d[1], dx: b.dx, dy: b.dy, alert: true };
+    }
+    const o = moveDust(L, b);
+    o.alert = false;
+    return o;
+  }
+
+  // The glitch steps toward Sip's head, along the longer gap first; Pip's body and other enemies block it.
   function moveGlitch(L, b, head, body, taken) {
     const o = { kind: b.kind, x: b.x, y: b.y, dx: 0, dy: 0 };
     const gx = head[0] - b.x, gy = head[1] - b.y;
@@ -117,6 +145,7 @@
       let o;
       if (b.kind === 'glitch') o = glitchTurn ? moveGlitch(L, b, [nx, ny], n.body, taken) : { kind: b.kind, x: b.x, y: b.y, dx: 0, dy: 0 };
       else if (b.kind === 'virus') o = moveVirus(L, b);
+      else if (b.kind === 'monitor') o = moveMonitor(L, b, [nx, ny], n.body, taken);
       else o = moveDust(L, b);
       o.px = b.x; o.py = b.y;
       taken.add(o.x + ',' + o.y);
@@ -179,6 +208,6 @@
     return { pts: pts, links: links };
   }
 
-  const api = { DIRS: DIRS, parse: parse, cell: cell, newGame: newGame, step: step, solve: solve, key: key, pipPose: pipPose };
+  const api = { DIRS: DIRS, parse: parse, cell: cell, newGame: newGame, step: step, solve: solve, key: key, pipPose: pipPose, monitorSees: monitorSees, MONITOR_SIGHT: MONITOR_SIGHT };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Logic = api;
 })(typeof self !== 'undefined' ? self : this);

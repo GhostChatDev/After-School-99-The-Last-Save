@@ -15,7 +15,7 @@
 
   function isActThree(missionIndex) { return missionIndex >= 8; }
 
-  // The Act III countdown: one step of Pip is one second. It stops at midnight, never below.
+  // The Act III countdown: one step of Sip is one second. It stops at midnight, never below.
   function countdownTo2000(missionIndex, moves) {
     const start = startSeconds(missionIndex);
     const left = Math.max(0, start - Math.max(0, moves | 0));

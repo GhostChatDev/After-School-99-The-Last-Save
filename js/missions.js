@@ -1,5 +1,5 @@
 /* Story and mission maps. Legend: # wall, x corrupt sector, . floor, P start, o memory spark, K key, D door, E exit,
-   1 2 portals, h v dust bunnies, g glitch (hunts Pip), r virus (crawls along walls). See js/logic.js for the rules.
+   1 2 portals, h v dust bunnies, g glitch (hunts Sip), r virus (crawls along walls). See js/logic.js for the rules.
    Story, names and levels are original. Every mission is proved winnable by tests/missions.test.cjs. */
 (function (root) {
   'use strict';
@@ -8,14 +8,14 @@
   const opening = [
     'NOV 23, 1999. 11:02 PM.',
     'Tomorrow the family computer goes to the dump.',
-    'Inside it, Pip wakes up: the screensaver ribbon nobody ever switched off.',
-    'At midnight the hard drive is wiped. Pip has one floppy disk left.',
+    'Inside it, Sip wakes up: the screensaver ribbon nobody ever switched off.',
+    'At midnight the hard drive is wiped. Sip has one floppy disk left.',
     'Collect every memory spark. Find the way out. Save what matters.'
   ];
 
   const acts = [
     { from: 0, title: 'ACT I: BOOT', line: 'The old machine hums awake.' },
-    { from: 4, title: 'ACT II: THE FOLDERS', line: 'Deeper in, the memories get bigger, and so does Pip.' },
+    { from: 4, title: 'ACT II: THE FOLDERS', line: 'Deeper in, the memories get bigger, and so does Sip.' },
     { from: 8, title: 'ACT III: THE GLITCH', line: 'Something is eating the files.' }
   ];
 
@@ -31,7 +31,7 @@
             '#.x.....xE#',
             '###########'],
       outro: 'A school photo flickers on: Mum, Dad and a very small you.' },
-    { title: 'The Homework Folder', intro: 'Folders line the walls and bad sectors block the shortcuts. Every spark makes Pip longer, and Pip cannot cross itself.',
+    { title: 'The Homework Folder', intro: 'Folders line the walls and bad sectors block the shortcuts. Every spark makes Sip longer, and Sip cannot cross itself.',
       map: ['###########',
             '#P..#.....#',
             '#.o.#..o..#',
@@ -173,7 +173,7 @@
             '#o..........#E#',
             '#####.#####...#',
             '###############'],
-      outro: 'In the bin: a letter you never sent. Pip saves it anyway.' },
+      outro: 'In the bin: a letter you never sent. Sip saves it anyway.' },
     { title: 'Safe Mode', intro: 'Safe Mode is not safe. A key, a door, a dust bunny and a glitch, in the largest folder on the drive.',
       map: ['#################',
             '#P..#.....h...o.#',

@@ -13,7 +13,7 @@
 
 Play it: ghostchatdev.github.io/After-School-99-The-Last-Save/
 
-A small grid game about an old family computer that is about to shut down. You are Pip, a glowing ribbon inside it. Collect the memories on each board, keep off the spikes, and find the way out.
+A small grid game about an old family computer that is about to shut down. You are Sip, a glowing ribbon inside it. Collect the memories on each board, keep off the spikes, and find the way out.
 
 No account, no install, no API key. It runs in a phone browser.
 
@@ -25,7 +25,7 @@ Move one square at a time: arrow keys or WASD, swipe on the screen, or the pad b
 - Four kinds of trouble: corrupt sectors, dust bunnies that patrol, viruses that crawl along the walls, and glitches that hunt you every second step (your own tail blocks them).
 - Pixel art drawn in code, a CRT boot screen, smooth movement, sparkles, screen shake, and a colour scheme per act.
 - Original chiptune music (a theme per act, a title theme and an ending) and sound effects, all made live in the browser. Sound can be switched off.
-- Stars for clearing missions in few steps, and faces for Pip to buy with them. Progress is saved on the device.
+- Stars for clearing missions in few steps, and faces for Sip to buy with them. Progress is saved on the device.
 
 ## Built with
 Ghost Code, in a browser, on an Android phone. No laptop, no game engine, no local editor. One brief went in and the game came out, in about an hour, for under $9 of AI.
@@ -100,3 +100,6 @@ Why the 30 failures happened (most while Ghost Code was building; the latest ver
 The brief asked for a four-hour campaign and four abilities. What's here is sixteen missions (well under an hour for most players) and one movement mode. Offline play is set up but not yet tried on a real phone.
 
 Art, name and levels are original. Nothing is ported from another game.
+
+---
+<img src="https://ghostchat.tech/icons/ghost-code-dev.png" width="20" height="20" alt="" align="top"> Built by [Ghost Code Dev](https://ghostchat.tech)

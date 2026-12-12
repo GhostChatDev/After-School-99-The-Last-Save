@@ -5,19 +5,22 @@
   'use strict';
   const SAVE_KEY = 'as99-save-v3';
   const W = 960, H = 576, HUD = 44;
-  const M = window.Missions, LOGIC = window.Logic;
+  const M1 = window.Missions, M2 = window.Missions2 || null, LOGIC = window.Logic;
+  let M = M1, story2 = false; // Story 2 swaps in its own missions, acts, colours and progress
+  // Progress of the story being played: Story 1 keeps its old fields so existing saves still work.
+  function prog() { return story2 ? save.s2 : save; }
   const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* ---------- saves: progress, stars, faces and settings survive a refresh ---------- */
   const FACES = [
-    { id: 'classic', name: 'Classic Pip', glyph: ':)', cost: 0 },
+    { id: 'classic', name: 'Classic Sip', glyph: ':)', cost: 0 },
     { id: 'happy', name: 'After-School Joy', glyph: '^_^', cost: 6 },
     { id: 'cool', name: 'LAN Party Legend', glyph: 'B)', cost: 12 },
     { id: 'wink', name: 'Secret Keeper', glyph: ';)', cost: 18 },
     { id: 'ghost', name: 'Screensaver Ghost', glyph: 'o_o', cost: 26 },
     { id: 'crt', name: 'CRT Glow', glyph: '@_@', cost: 36 }
   ];
-  function blankSave() { return { unlocked: 1, stars: 0, face: 'classic', owned: ['classic'], sound: true, crt: false, best: {}, seenOpening: false, done: false }; }
+  function blankSave() { return { unlocked: 1, stars: 0, face: 'classic', owned: ['classic'], sound: true, crt: false, best: {}, seenOpening: false, done: false, s2: { unlocked: 1, best: {} } }; }
   function loadSave() {
     const base = blankSave();
     try {
@@ -30,6 +33,9 @@
     base.unlocked = Math.max(1, Math.min(M.missions.length, base.unlocked | 0));
     base.stars = Math.max(0, base.stars | 0);
     if (!base.best || typeof base.best !== 'object') base.best = {};
+    if (!base.s2 || typeof base.s2 !== 'object') base.s2 = { unlocked: 1, best: {} };
+    if (!base.s2.best || typeof base.s2.best !== 'object') base.s2.best = {};
+    base.s2.unlocked = Math.max(1, Math.min(M2 ? M2.missions.length : 1, base.s2.unlocked | 0));
     base.crt = base.crt === true && !reduceMotion; // the CRT effect is off for reduced-motion users
     return base;
   }
@@ -202,6 +208,26 @@
       g.fillStyle = '#062'; g.fillRect(x - c * 0.08, y - c * 0.06, c * 0.05, c * 0.07); g.fillRect(x + c * 0.03, y - c * 0.06, c * 0.05, c * 0.07);
       return;
     }
+    if (b.kind === 'monitor') {
+      // Hall Monitor: a round guard in a navy cap with a torch. Its beam shows the squares it can see
+      // (up to Logic.MONITOR_SIGHT); the beam turns red and the eyes go wide when it has spotted Sip.
+      const fx = b.alert ? Math.sign(b.x - b.px) : b.dx, fy = b.alert ? Math.sign(b.y - b.py) : b.dy;
+      g.globalAlpha = b.alert ? 0.32 : 0.16;
+      g.fillStyle = b.alert ? '#ff5a4a' : '#ffe38a';
+      for (let k = 1; k <= LOGIC.MONITOR_SIGHT; k++) {
+        const bx = x + fx * k * c, by = y + fy * k * c;
+        if ((fx || fy) && LOGIC.cell(L, b.x + fx * k, b.y + fy * k) === '#') break;
+        if (fx || fy) g.fillRect(bx - c * 0.4, by - c * 0.4, c * 0.8, c * 0.8);
+      }
+      g.globalAlpha = 1;
+      g.fillStyle = '#e8b06a'; g.beginPath(); g.arc(x, y, c * 0.3, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#20306a'; g.fillRect(x - c * 0.32, y - c * 0.34, c * 0.64, c * 0.16);
+      g.fillStyle = '#ffd23a'; g.fillRect(x - c * 0.05, y - c * 0.32, c * 0.1, c * 0.1);
+      g.fillStyle = '#1a1a1a';
+      const e = b.alert ? c * 0.09 : c * 0.05;
+      g.fillRect(x - c * 0.13, y - c * 0.06, c * 0.07, e); g.fillRect(x + c * 0.06, y - c * 0.06, c * 0.07, e);
+      return;
+    }
     // Dust bunny: a fluffy grey ball that bounces as it walks.
     const hop = Math.abs(Math.sin(t / 150 + b.x)) * c * 0.08;
     g.fillStyle = '#9aa0a8';
@@ -289,7 +315,7 @@
       const x = W / 2 + s[0] / s[2] * 220, y = H / 2 + s[1] / s[2] * 160, z = (1 - s[2]) * 3;
       g.fillStyle = 'rgba(200,230,255,' + (1 - s[2]) + ')'; g.fillRect(x, y, z, z);
     }
-    // Pip curls across the screen, like the old screensaver.
+    // Sip curls across the screen, like the old screensaver.
     for (let i = 0; i < 18; i++) {
       const a = t / 900 - i * 0.12;
       const x = W / 2 + Math.cos(a) * 300 + Math.cos(a * 2.3) * 60, y = H / 2 + Math.sin(a * 1.3) * 150;
@@ -301,7 +327,7 @@
   function render(t) {
     g.setTransform(1, 0, 0, 1, 0, 0);
     if (!L || mode === 'title' || mode === 'boot' || mode === 'story' || mode === 'ending') { drawAttract(t); return; }
-    const pal = PALETTES[actIndex(missionIndex)];
+    const pal = (story2 ? M.palettes : PALETTES)[actIndex(missionIndex)];
     const f = reduceMotion ? 1 : Math.min(1, (t - stepAt) / STEP_MS);
     const ease = 1 - Math.pow(1 - f, 3);
     g.fillStyle = pal.bg; g.fillRect(0, 0, W, H);
@@ -361,6 +387,10 @@
     ui.hidden = false;
   }
   function hidePanel() { stopTyping(); ui.innerHTML = ''; ui.hidden = true; }
+  // A tap anywhere on a typing screen shows all its text at once, so no tap is ever ignored.
+  ui.addEventListener('pointerup', function (e) {
+    if (typing && !(e.target && e.target.closest && e.target.closest('button'))) { stopTyping(); sfx('move'); }
+  });
   function typeLines(box, lines) {
     let li = 0, ci = 0, p = el('p', 'typing');
     box.appendChild(p);
@@ -400,7 +430,7 @@
   /* ---------- screens ---------- */
   function boot() {
     mode = 'boot';
-    panel('FC-99 TURBO BIOS v1.02', ['Memory test: 65536K OK', 'Detecting drives... C: 2.1 GB', 'Loading PIP.EXE', 'PRESS START'], [['START', start], ['HOW TO PLAY', help]], { type: true });
+    panel('FC-99 TURBO BIOS v1.02', ['Memory test: 65536K OK', 'Detecting drives... C: 2.1 GB', 'Loading SIP.EXE', 'PRESS START'], [['START', start], ['HOW TO PLAY', help]], { type: true });
   }
   function start() {
     sfx('boot');
@@ -413,7 +443,41 @@
     save.seenOpening = true; store();
     panel('NOV 23, 1999', M.opening, [['BEGIN', function () { title(); }], ['SKIP', title]], { type: true, wide: true });
   }
+  // Story 2: its one screen of story (BEGIN or SKIP), then its mission list.
+  // The console and theme follow the story: FC-99 family computer (1999) or FC-04 POCKET handheld (2004).
+  const ERAS = {
+    '99': { brand: 'FAMILY COMPUTER', model: 'FC-99 <i>turbo</i>', date: 'NOV 23, 1999', tag: "AS '99" },
+    '04': { brand: 'POCKET', model: 'FC-04 <i>pocket</i>', date: 'APR 2004', tag: "AS '04" }
+  };
+  function setEra(is2004) {
+    const e = ERAS[is2004 ? '04' : '99'];
+    document.body.classList.toggle('era-04', is2004);
+    const brand = document.querySelector('.brand'), model = document.querySelector('.model'), dl = document.getElementById('dateLabel');
+    const tag = document.querySelector('.masthead span:nth-child(2)');
+    if (brand) brand.textContent = e.brand;
+    if (model) model.innerHTML = e.model;
+    if (dl) dl.textContent = e.date;
+    if (tag) tag.textContent = e.tag;
+    const foot = document.querySelector('footer span');
+    if (foot) foot.textContent = is2004 ? '3 MISSIONS · ACT I · SPRING 2004' : '16 MISSIONS · 3 ACTS · PRESS A TO START';
+    const theme = document.querySelector('meta[name="theme-color"]');
+    if (theme) theme.setAttribute('content', is2004 ? '#0d1a2b' : '#151328');
+  }
+  function storyTwo() {
+    if (!M2) return;
+    story2 = true; M = M2;
+    setEra(true);
+    mode = 'boot';
+    panel('FC-04 POCKET OS v2.4', ['Wi-Fi: LIBRARY-NET connected', 'Card slot: 1 floppy adapter found', 'Loading SIP.EXE (2004 edition)', 'PRESS START'],
+      [['START', storyTwoOpening], ['BACK', title]], { type: true });
+  }
+  function storyTwoOpening() {
+    mode = 'story';
+    panel(M2.date + ': ' + M2.subtitle, M2.opening, [['BEGIN', missionsFallback], ['SKIP', missionsFallback]], { type: true, wide: true });
+  }
   function title() {
+    story2 = false; M = M1;
+    setEra(false);
     mode = 'title';
     if (audio) audio.play('title');
     const buttons = [];
@@ -422,9 +486,12 @@
     buttons.push(['DESKTOP (LEVEL SELECT)', desktop]);
     buttons.push(['FACE CLOSET', closet]);
     buttons.push(['THE STORY', story]);
+    if (M2) buttons.push(["STORY 2: AFTER SCHOOL '04", storyTwo]);
     panel("AFTER SCHOOL '99", ['THE LAST SAVE', '✦ ' + save.stars + ' stars'], buttons);
   }
-  function missions() { desktop(); }
+  function missions() { if (story2) missionsFallback(); else desktop(); }
+  // MENU inside a story: Story 2 goes back to its own mission list (and stays on the FC-04), Story 1 to the title.
+  function menu() { if (story2) missionsFallback(); else title(); }
   function closet() {
     const row = el('div', 'closet-row');
     FACES.forEach(function (fc) {
@@ -500,15 +567,16 @@
   // If the desktop script is missing for any reason, the plain mission grid still works.
   function missionsFallback() {
     mode = 'title';
+    const p = prog();
     const grid = el('div', 'mission-grid');
     M.missions.forEach(function (m, i) {
-      const b = el('button', i === save.unlocked - 1 ? 'current' : '', (i + 1) + (save.best[i] ? ' ✓' : ''));
-      b.type = 'button'; b.title = m.title; b.disabled = i >= save.unlocked;
-      b.setAttribute('aria-label', 'Mission ' + (i + 1) + ': ' + m.title + (i >= save.unlocked ? ' (locked)' : ''));
+      const b = el('button', i === p.unlocked - 1 ? 'current' : '', (i + 1) + (p.best[i] ? ' ✓' : ''));
+      b.type = 'button'; b.title = m.title; b.disabled = i >= p.unlocked;
+      b.setAttribute('aria-label', 'Mission ' + (i + 1) + ': ' + m.title + (i >= p.unlocked ? ' (locked)' : ''));
       b.addEventListener('click', function () { sfx('select'); intro(i); });
       grid.appendChild(b);
     });
-    panel('MISSIONS', ['Finished missions show ✓. Pick any unlocked one.'], [['BACK', title]], { extra: grid });
+    panel(story2 ? M.title + ': MISSIONS' : 'MISSIONS', ['Finished missions show ✓. Pick any unlocked one.'], [['BACK', title]], { extra: grid });
   }
 
   function intro(i) {
@@ -521,7 +589,7 @@
     if (firstOfAct) sfx('act');
     if (audio) audio.play(audio.songFor(i, M.missions.length));
     const lines = (firstOfAct ? [act.title + ': ' + act.line] : []).concat([M.missions[i].intro]);
-    panel((i + 1) + '. ' + M.missions[i].title.toUpperCase(), lines, [['PLAY', play], ['MENU', title]], { type: true });
+    panel((i + 1) + '. ' + M.missions[i].title.toUpperCase(), lines, [['PLAY', play], ['MENU', menu]], { type: true });
 
   }
   function play() { hidePanel(); mode = 'play'; stepAt = performance.now(); screen.focus({ preventScroll: true }); }
@@ -533,16 +601,16 @@
       [['RESUME', play], ['RESTART', restart], ['MISSIONS', missions], ['SOUND: ' + (save.sound ? 'ON' : 'OFF'), function () { toggleSound(); pause(); }], ['QUIT TO TITLE', title]]);
     return true;
   }
-  const CAUSES = { wall: 'Pip bumped into a folder wall.', spike: 'A corrupt sector scrambled Pip.', door: 'The door is locked: find the key first.',
-    gate: 'The floppy only opens once every spark is collected.', self: 'Pip tied itself in a knot.', dust: 'A dust bunny got in the way.',
-    glitch: 'The glitch caught Pip.', virus: 'The virus crawled into Pip.' };
+  const CAUSES = { wall: 'Sip bumped into a folder wall.', spike: 'A corrupt sector scrambled Sip.', door: 'The door is locked: find the key first.',
+    gate: 'The floppy only opens once every spark is collected.', self: 'Sip tied itself in a knot.', dust: 'A dust bunny got in the way.',
+    glitch: 'The glitch caught Sip.', virus: 'The virus crawled into Sip.', monitor: 'The Hall Monitor caught Sip in the hallway.' };
   function over() {
     mode = 'over';
     sfx('die'); shake = 18; flash = 0.6; flashColor = '#ff2f5a';
     const h = state.body[0], c = cellSize(), o = origin(c);
     burst(o[0] + h[0] * c + c / 2, o[1] + h[1] * c + c / 2, '#ff6e6e', 40, 3.5);
     setTimeout(function () {
-      panel('SIGNAL LOST', [CAUSES[state.cause] || 'Pip lost the signal.', 'The last save remains. Try again?'], [['TRY AGAIN', restart], ['MENU', title]]);
+      panel('SIGNAL LOST', [CAUSES[state.cause] || 'Sip lost the signal.', 'The last save remains. Try again?'], [['TRY AGAIN', restart], ['MENU', menu]]);
     }, reduceMotion ? 0 : 650);
   }
   function clear() {
@@ -551,24 +619,25 @@
     const i = missionIndex;
     const best = par[i] || state.moves;
     const earned = 2 + state.total + (state.moves <= best + 4 ? 3 : state.moves <= best * 1.5 ? 1 : 0);
-    const first = !save.best[i];
+    const p = prog();
+    const first = !p.best[i];
     save.stars += earned;
-    save.best[i] = Math.min(save.best[i] || Infinity, state.moves);
-    if (i + 1 < M.missions.length) save.unlocked = Math.max(save.unlocked, i + 2);
+    p.best[i] = Math.min(p.best[i] || Infinity, state.moves);
+    if (i + 1 < M.missions.length) p.unlocked = Math.max(p.unlocked, i + 2);
     store();
     const card = el('div', 'memory-card');
     card.appendChild(el('h3', '', 'MEMORY SAVED'));
     card.appendChild(el('p', '', M.missions[i].outro));
-    const lines = ['✦ +' + earned + ' stars' + (state.moves <= best + 4 ? '  PERFECT ROUTE!' : '') + '   steps ' + state.moves + (par[i] ? ' (shortest route ' + par[i] + ')' : '') + (first ? '' : '   best ' + save.best[i])];
+    const lines = ['✦ +' + earned + ' stars' + (state.moves <= best + 4 ? '  PERFECT ROUTE!' : '') + '   steps ' + state.moves + (par[i] ? ' (shortest route ' + par[i] + ')' : '') + (first ? '' : '   best ' + p.best[i])];
     const last = i === M.missions.length - 1;
     setTimeout(function () {
-      panel('MISSION CLEAR', lines, last ? [['THE LAST SAVE', ending]] : [['NEXT MISSION', function () { intro(i + 1); }], ['REPLAY', restart], ['MENU', title]], { extra: card });
+      panel('MISSION CLEAR', lines, last ? [[story2 ? 'THE LAST BELL' : 'THE LAST SAVE', ending]] : [['NEXT MISSION', function () { intro(i + 1); }], ['REPLAY', restart], ['MENU', menu]], { extra: card });
     }, reduceMotion ? 0 : 500);
   }
   function ending() {
-    mode = 'ending'; save.done = true; store();
+    mode = 'ending'; if (!story2) save.done = true; store();
     if (audio) audio.play('ending');
-    panel('11:59 PM', M.ending, [['TITLE', title]], { type: true, wide: true });
+    panel(story2 ? '3:29 PM' : '11:59 PM', M.ending, [['TITLE', title]], { type: true, wide: true });
   }
 
   /* ---------- moving ---------- */
@@ -604,8 +673,8 @@
   }
   function help() {
     if (mode === 'play') mode = 'menu';
-    panel('HOW TO PLAY', ['Move Pip one square at a time: arrow keys, WASD, swipe, or the pad below.',
-      'Collect every ✦ spark, then reach the floppy disk. Every spark makes Pip longer, and Pip cannot cross itself.',
+    panel('HOW TO PLAY', ['Move Sip one square at a time: arrow keys, WASD, swipe, or the pad below.',
+      'Collect every ✦ spark, then reach the floppy disk. Every spark makes Sip longer, and Sip cannot cross itself.',
       'Dust bunnies walk in lines. Viruses crawl along walls. Glitches hunt you every second step, but your tail blocks them.',
       'A: select. P or Esc: pause. R: restart the mission.'], [[mode === 'menu' && L ? 'RESUME' : 'OK', function () { if (mode === 'menu' && L) play(); else title(); }]], { wide: true });
   }
