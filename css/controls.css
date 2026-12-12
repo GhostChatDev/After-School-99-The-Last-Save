@@ -12,7 +12,7 @@ body.era-04 .power-button span{background:radial-gradient(circle at 35% 30%,#e3e
 
 /* SELECT and PAUSE: two slanted rubber pills with their label printed underneath. */
 .sys-buttons{order:9;flex-basis:100%;display:flex;justify-content:center;gap:28px;margin-top:26px}
-.sys-button{background:none;border:0;padding:6px 4px;min-width:72px;min-height:48px;display:flex;flex-direction:column;align-items:center;gap:7px;cursor:pointer;font:9px var(--px);letter-spacing:1px;color:#d6cce6}
+.sys-button{background:none;border:0;padding:6px 4px;min-width:72px;min-height:48px;display:flex;flex-direction:column;align-items:center;gap:16px;cursor:pointer;font:9px var(--px);letter-spacing:1px;color:#d6cce6}
 .sys-button i{display:block;width:52px;height:15px;border-radius:999px;background:linear-gradient(180deg,#8a80a3,#5d5476);box-shadow:0 3px #2a2638,inset 0 1px #c3b8d9;transform:rotate(-22deg);transition:transform 80ms cubic-bezier(.23,1,.32,1)}
 .sys-button span{margin:0;display:inline}
 .sys-button:hover i{background:linear-gradient(180deg,#a196bd,#6f6589)}
@@ -23,7 +23,11 @@ body.era-04 .sys-button i{background:linear-gradient(180deg,#e3ecf5,#9fb3c9);box
 
 @media (max-width:800px) and (orientation:portrait){
   .desk{min-height:100dvh;display:flex;flex-direction:column}
-  .controller{flex:1;align-items:center;align-content:center;justify-content:space-between;padding:12px 6px 18px;max-width:none;width:100%}
+  .controller{flex:1;display:grid;grid-template-columns:auto auto;grid-template-areas:"pad btn" "sys sys";align-items:center;align-content:center;justify-content:space-between;column-gap:8px;padding:12px 6px 18px;max-width:none;width:100%;box-sizing:border-box}
+  .controller .controller-note{display:none}
+  .controller .dpad{grid-area:pad}
+  .controller .buttons{grid-area:btn}
+  .controller .sys-buttons{grid-area:sys}
   .dpad{grid-template:repeat(3,58px)/repeat(3,58px)}
   .dpad button{font-size:20px}
   .action-button span{width:68px;height:68px;font-size:22px}
