@@ -1,7 +1,7 @@
 # Dice Power-ups: "Roll the Floppy" (add-on to GAME-PLAN.md, not built yet)
 
 ## The idea in one line
-Pip eats a **Dice Box**. Three dice tumble across the screen. The **total (3 to 18)** picks one effect: a power-up or a power-down.
+Sip eats a **Dice Box**. Three dice tumble across the screen. The **total (3 to 18)** picks one effect: a power-up or a power-down.
 
 ## Exciting, but not a slot machine
 The studio rule is **no casino or slot-machine look**, so it stays exciting while looking like a 90s board game on the family computer:
@@ -27,10 +27,10 @@ The middle totals come up most, and the ends (3 and 18) are very rare. So I buil
 | Total | Chance | Effect | Type | How long |
 |---|---|---|---|---|
 | 3 | 0.5% | **Blue Screen**: every enemy moves twice | ⬇ big | 3 moves |
-| 4 | 1.4% | **Heavy Tail**: Pip grows by 2 pieces | ⬇ | rest of the mission |
-| 5 | 2.8% | **Fog**: you only see 3 squares around Pip | ⬇ | 8 moves |
+| 4 | 1.4% | **Heavy Tail**: Sip grows by 2 pieces | ⬇ | rest of the mission |
+| 5 | 2.8% | **Fog**: you only see 3 squares around Sip | ⬇ | 8 moves |
 | 6 | 4.6% | **Short Fuse**: every bomb timer goes down by 2 | ⬇ | at once |
-| 7 | 6.9% | **Lost Spark**: one spark you collected drops back onto its first square (Pip shrinks by 1) | ⬇ | at once |
+| 7 | 6.9% | **Lost Spark**: one spark you collected drops back onto its first square (Sip shrinks by 1) | ⬇ | at once |
 | 8 | 9.7% | **Glitch Rush**: glitches move every move, not every 2nd | ⬇ small | 5 moves |
 | 9 | 11.6% | **Trim**: lose 1 tail piece | ⬆ small | at once |
 | 10 | 12.5% | **Long Fuse**: every bomb timer goes up by 2 | ⬆ small | at once |
@@ -51,7 +51,7 @@ The odds are balanced: **26% power-down, 48% small help, 26% big help.**
 1. **Each box's roll is fixed** by the mission and which box it is (box 1 or 2), and never by the move number. Eating it on a different move, after an Undo or after a restart gives the **same** dice, so there are no free rerolls. The first roll is the surprise. After that you know it and can plan around it, and the tests can still prove every mission is winnable.
 2. **A power-down can never make a mission impossible.** A test rolls all 16 totals at every Dice Box and checks the mission can still be won. If one can't, the map gets fixed.
 3. **Undo always works, even through a roll.** No effect switches Undo off. Undoing back past the box puts the box back, and eating it again gives the same roll (rule 1). So Undo lets you skip a bad box, but never reroll it.
-4. **Your body is always solid.** No effect lets Pip pass through its own body (your rule). The Shield blocks enemies and bombs only.
+4. **Your body is always solid.** No effect lets Sip pass through its own body (your rule). The Shield blocks enemies and bombs only.
 5. The active effect shows as a small icon with its moves left (for example "FUSES 3") in the top bar.
 
 ## Motion and sound
