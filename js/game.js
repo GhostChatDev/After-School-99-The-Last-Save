@@ -458,6 +458,8 @@
     if (model) model.innerHTML = e.model;
     if (dl) dl.textContent = e.date;
     if (tag) tag.textContent = e.tag;
+    const foot = document.querySelector('footer span');
+    if (foot) foot.textContent = is2004 ? '3 MISSIONS · ACT I · SPRING 2004' : '16 MISSIONS · 3 ACTS · PRESS A TO START';
     const theme = document.querySelector('meta[name="theme-color"]');
     if (theme) theme.setAttribute('content', is2004 ? '#0d1a2b' : '#151328');
   }
