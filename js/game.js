@@ -75,7 +75,7 @@
   let shake = 0, flash = 0, flashColor = '#fff';
   const particles = [];
   let lastMove = 0;
-  const par = {}; // the shortest winning route per mission, worked out while its intro shows
+  const par = M.par || []; // the shortest winning route per mission (precomputed in js/missions.js)
 
   /* ---------- drawing helpers ---------- */
   function cellSize() { return Math.floor(Math.min((W - 24) / L.w, (H - HUD - 20) / L.h)); }
@@ -232,20 +232,17 @@
 
   function drawPip(c, ox, oy, t, f) {
     const body = state.body, old = prev ? prev.body : body;
-    // Each segment slides from where it was to where it is now.
-    const pos = body.map(function (p, i) {
-      const q = old[Math.min(i, old.length - 1)] || p;
-      const jump = Math.abs(q[0] - p[0]) + Math.abs(q[1] - p[1]) > 1; // a portal: no slide
-      const k = jump ? 1 : f;
-      return [ox + (q[0] + (p[0] - q[0]) * k) * c + c / 2, oy + (q[1] + (p[1] - q[1]) * k) * c + c / 2];
-    });
+    // Each segment slides from where it was to where it is now (portal moves and joins: Logic.pipPose).
+    const pose = LOGIC.pipPose(L, old, body, f);
+    const pos = pose.pts.map(function (p) { return [ox + p[0] * c + c / 2, oy + p[1] * c + c / 2]; });
     for (let i = pos.length - 1; i >= 0; i--) {
       const w = c * (i === 0 ? 0.44 : 0.36 - Math.min(0.12, i * 0.006));
       const hue = (t / 20 + i * 18) % 360;
       g.fillStyle = i === 0 ? '#b8ff9a' : 'hsl(' + (120 + Math.sin(i / 2 + t / 400) * 30) + ',70%,' + (58 - (i % 2) * 8) + '%)';
       if (save.face === 'crt' && i) g.fillStyle = 'hsl(' + hue + ',80%,65%)';
       g.fillRect(pos[i][0] - w, pos[i][1] - w, w * 2, w * 2);
-      if (i < pos.length - 1) {
+      // Join neighbours, but never across a portal (pose.links is false there).
+      if (pose.links[i]) {
         g.fillRect(Math.min(pos[i][0], pos[i + 1][0]) - w * 0.8, Math.min(pos[i][1], pos[i + 1][1]) - w * 0.8,
           Math.abs(pos[i][0] - pos[i + 1][0]) + w * 1.6, Math.abs(pos[i][1] - pos[i + 1][1]) + w * 1.6);
       }
@@ -525,7 +522,7 @@
     if (audio) audio.play(audio.songFor(i, M.missions.length));
     const lines = (firstOfAct ? [act.title + ': ' + act.line] : []).concat([M.missions[i].intro]);
     panel((i + 1) + '. ' + M.missions[i].title.toUpperCase(), lines, [['PLAY', play], ['MENU', title]], { type: true });
-    if (!(i in par)) setTimeout(function () { if (!(i in par)) par[i] = (LOGIC.solve(LOGIC.parse(M.missions[i]), 300000) || []).length || 0; }, 400);
+
   }
   function play() { hidePanel(); mode = 'play'; stepAt = performance.now(); screen.focus({ preventScroll: true }); }
   function restart() { intro(missionIndex); play(); }
