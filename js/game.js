@@ -10,7 +10,7 @@
 
   /* ---------- saves: progress, stars, faces and settings survive a refresh ---------- */
   const FACES = [
-    { id: 'classic', name: 'Classic Pip', glyph: ':)', cost: 0 },
+    { id: 'classic', name: 'Classic Sip', glyph: ':)', cost: 0 },
     { id: 'happy', name: 'After-School Joy', glyph: '^_^', cost: 6 },
     { id: 'cool', name: 'LAN Party Legend', glyph: 'B)', cost: 12 },
     { id: 'wink', name: 'Secret Keeper', glyph: ';)', cost: 18 },
@@ -289,7 +289,7 @@
       const x = W / 2 + s[0] / s[2] * 220, y = H / 2 + s[1] / s[2] * 160, z = (1 - s[2]) * 3;
       g.fillStyle = 'rgba(200,230,255,' + (1 - s[2]) + ')'; g.fillRect(x, y, z, z);
     }
-    // Pip curls across the screen, like the old screensaver.
+    // Sip curls across the screen, like the old screensaver.
     for (let i = 0; i < 18; i++) {
       const a = t / 900 - i * 0.12;
       const x = W / 2 + Math.cos(a) * 300 + Math.cos(a * 2.3) * 60, y = H / 2 + Math.sin(a * 1.3) * 150;
@@ -400,7 +400,7 @@
   /* ---------- screens ---------- */
   function boot() {
     mode = 'boot';
-    panel('FC-99 TURBO BIOS v1.02', ['Memory test: 65536K OK', 'Detecting drives... C: 2.1 GB', 'Loading PIP.EXE', 'PRESS START'], [['START', start], ['HOW TO PLAY', help]], { type: true });
+    panel('FC-99 TURBO BIOS v1.02', ['Memory test: 65536K OK', 'Detecting drives... C: 2.1 GB', 'Loading SIP.EXE', 'PRESS START'], [['START', start], ['HOW TO PLAY', help]], { type: true });
   }
   function start() {
     sfx('boot');
@@ -533,16 +533,16 @@
       [['RESUME', play], ['RESTART', restart], ['MISSIONS', missions], ['SOUND: ' + (save.sound ? 'ON' : 'OFF'), function () { toggleSound(); pause(); }], ['QUIT TO TITLE', title]]);
     return true;
   }
-  const CAUSES = { wall: 'Pip bumped into a folder wall.', spike: 'A corrupt sector scrambled Pip.', door: 'The door is locked: find the key first.',
-    gate: 'The floppy only opens once every spark is collected.', self: 'Pip tied itself in a knot.', dust: 'A dust bunny got in the way.',
-    glitch: 'The glitch caught Pip.', virus: 'The virus crawled into Pip.' };
+  const CAUSES = { wall: 'Sip bumped into a folder wall.', spike: 'A corrupt sector scrambled Sip.', door: 'The door is locked: find the key first.',
+    gate: 'The floppy only opens once every spark is collected.', self: 'Sip tied itself in a knot.', dust: 'A dust bunny got in the way.',
+    glitch: 'The glitch caught Sip.', virus: 'The virus crawled into Sip.' };
   function over() {
     mode = 'over';
     sfx('die'); shake = 18; flash = 0.6; flashColor = '#ff2f5a';
     const h = state.body[0], c = cellSize(), o = origin(c);
     burst(o[0] + h[0] * c + c / 2, o[1] + h[1] * c + c / 2, '#ff6e6e', 40, 3.5);
     setTimeout(function () {
-      panel('SIGNAL LOST', [CAUSES[state.cause] || 'Pip lost the signal.', 'The last save remains. Try again?'], [['TRY AGAIN', restart], ['MENU', title]]);
+      panel('SIGNAL LOST', [CAUSES[state.cause] || 'Sip lost the signal.', 'The last save remains. Try again?'], [['TRY AGAIN', restart], ['MENU', title]]);
     }, reduceMotion ? 0 : 650);
   }
   function clear() {
@@ -604,8 +604,8 @@
   }
   function help() {
     if (mode === 'play') mode = 'menu';
-    panel('HOW TO PLAY', ['Move Pip one square at a time: arrow keys, WASD, swipe, or the pad below.',
-      'Collect every ✦ spark, then reach the floppy disk. Every spark makes Pip longer, and Pip cannot cross itself.',
+    panel('HOW TO PLAY', ['Move Sip one square at a time: arrow keys, WASD, swipe, or the pad below.',
+      'Collect every ✦ spark, then reach the floppy disk. Every spark makes Sip longer, and Sip cannot cross itself.',
       'Dust bunnies walk in lines. Viruses crawl along walls. Glitches hunt you every second step, but your tail blocks them.',
       'A: select. P or Esc: pause. R: restart the mission.'], [[mode === 'menu' && L ? 'RESUME' : 'OK', function () { if (mode === 'menu' && L) play(); else title(); }]], { wide: true });
   }

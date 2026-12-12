@@ -1,12 +1,12 @@
-/* Pip's closet: original text emoticons, bought only with stars earned in play. */
+/* Sip's closet: original text emoticons, bought only with stars earned in play. */
 (function (root) {
   'use strict';
   const KEY = 'afterSchool99.closet.v1';
   const faces = [
-    { id: 'smile', glyph: ':)', name: 'First Friend', cost: 0, note: 'Pip’s original smile.' },
+    { id: 'smile', glyph: ':)', name: 'First Friend', cost: 0, note: 'Sip’s original smile.' },
     { id: 'happy', glyph: '^_^', name: 'After-School Joy', cost: 3, note: 'The bell finally rang.' },
     { id: 'cool', glyph: 'B)', name: 'LAN Party Legend', cost: 5, note: 'Sunglasses, indoor edition.' },
-    { id: 'wink', glyph: ';)', name: 'Secret Keeper', cost: 7, note: 'Your save is safe with Pip.' },
+    { id: 'wink', glyph: ';)', name: 'Secret Keeper', cost: 7, note: 'Your save is safe with Sip.' },
     { id: 'surprise', glyph: 'o_o', name: '56K Surprise', cost: 9, note: 'Someone picked up the phone!' },
     { id: 'love', glyph: '<3', name: 'Forever File', cost: 12, note: 'Some memories stay.' }
   ];

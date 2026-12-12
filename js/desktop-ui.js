@@ -167,7 +167,7 @@
       const body = el('div', 'os-body readme-body');
       body.appendChild(el('h3', '', 'AFTER SCHOOL \'99: THE LAST SAVE'));
       body.appendChild(el('p', '', 'Pick an act folder to choose a mission. A saved mission shows ✓ and its memory lands in MY MEMORIES.'));
-      body.appendChild(el('p', '', 'Move Pip one square at a time: arrow keys or WASD, swipe on the screen, or the pad under the screen. A selects, P or Esc pauses, R restarts.'));
+      body.appendChild(el('p', '', 'Move Sip one square at a time: arrow keys or WASD, swipe on the screen, or the pad under the screen. A selects, P or Esc pauses, R restarts.'));
       body.appendChild(el('p', '', 'Collect every ✦ spark, then reach the floppy disk. The old machine shuts down at midnight.'));
       body.appendChild(el('p', 'os-note', 'Original design, drawn in code. Not affiliated with any computer maker.'));
       windowBox(D.windowTitle('help'), body, [['CLOSE', closeWindow, true]]);

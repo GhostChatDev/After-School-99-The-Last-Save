@@ -1,7 +1,7 @@
 /* Pure game rules (no DOM): used by the game and by the solvability tests.
    Map legend: # wall . floor P start o memory K key D door E exit 1 2 portals x corrupt sector
    Enemies:  h v  dust bunnies: patrol a straight line, turn round at walls (every move)
-             g    glitch: hunts Pip. Every second move it steps one square toward Pip's head; Pip's body blocks it
+             g    glitch: hunts Sip. Every second move it steps one square toward Sip's head; Sip's body blocks it
              r    virus: crawls along the walls (keeps a wall on its left), every move
    Every enemy is predictable (no randomness), so the tests can prove each mission can be won. */
 (function (root) {
