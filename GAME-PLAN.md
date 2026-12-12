@@ -140,7 +140,7 @@ Each step: rules get tests, every mission must still be proven winnable, browser
 
 ## 9. Decisions I need from you
 
-1. **Forward-only:** A (turn-based, my pick) or B (Sip moves on its own)?
+1. **Forward-only:** DECIDED: A, one square per press, turn-based puzzle (Paul's call). Story 2 is in STORY-2-PLAN.md.
 2. **Hitting your body:** end the run (today), or just block the move (the press does nothing)?
 3. **Bomb blast:** + shape (my pick) or a 3x3 square?
 4. **Which enemies** from the table go in first? My pick: Bomb, Firewall, Copycat worm.
