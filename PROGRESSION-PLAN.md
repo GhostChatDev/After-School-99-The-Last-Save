@@ -106,8 +106,9 @@ Each one shows a toast in the corner (180 ms in, a chime) and is saved for good.
 
 - A typical Overtime run is about 3 minutes and earns about 80-120 Bytes.
 - First unlock (a common skin or Undo Lv 1): **1-2 runs**, so the hook comes early.
-- One ability to Lv 5: about 40 runs (2 hours).
-- Everything: about 8-10 hours of play, with quests and achievements adding Bytes on the way.
+- One ability to Lv 5: 4,650 Bytes, about 47 runs (about 2.3 hours).
+- Everything: **about 14-15 hours** of play. The math: abilities 27,900 Bytes (6 × 4,650) + bought skins about 9,100 (about 8 common at 275 average and 6 rare at 1,150 average; epic and legend skins are earned, not bought) = **37,000 Bytes**. Quests (about 60 at 60), achievements (24 at 150) and story clears (19 at 60) give about 8,300 of that. The other 28,700 come from runs at about 2,000 Bytes an hour (20 runs × 100).
+- For 8-10 hours instead: cut ability prices to 60 / 150 / 350 / 700 / 1,400 (2,660 each, 15,960 for all six). Total 25,060, so 16,760 from runs ≈ 8.4 hours.
 
 ---
 
@@ -130,4 +131,43 @@ Each step gets tests. The browser check plays a run.
 1. **Overtime endless mode** as the grind (my pick), or grind the story missions only?
 2. **Abilities in Overtime only** (my pick: keeps story stars fair), or in the story too?
 3. **Currency name:** Bytes (my pick), Floppies, or Kilobytes?
-4. **Grind length:** about 8-10 hours to unlock everything (my pick), shorter (4 h), or longer (20 h)?
+4. **Grind length:** about 14-15 hours with the prices in section 4 (my pick: long enough to chase, and the first unlock still comes in 1-2 runs), or about 8-10 hours with the cheaper prices in section 8?
+5. **Reward Roll (section 11):** is the downside a "nothing", a lost Bytes win, or a real level drop (only when the player picks RISK IT)?
+
+---
+
+## 11. Reward Roll: dice after a big win (your new idea)
+
+Your idea: beating the first game (Story 1) is the trigger for a big reward. Either all abilities jump to level 5, or a dice roll decides: a level, Bytes, nothing, or even a step back.
+
+**Two ways to do it:**
+
+| | A. Fixed reward | B. Reward Roll (my pick) |
+|---|---|---|
+| What happens | Beat Story 1 → every ability goes to Lv 5 | Beat Story 1 → roll 3 dice; the total picks a prize |
+| Good | Simple, feels huge | Exciting every time, and it reuses the dice we planned in DICE-POWERUPS.md |
+| Bad | It removes about 28,000 Bytes of grind at once, so the loop dies right after | A step back can feel unfair if it's a surprise |
+
+**My pick: B, with two safety rules.**
+- **SAFE ROLL** (the default): the worst result is "nothing". No progress is ever lost.
+- **RISK IT** (the player chooses, shown before the roll): better prizes, but low totals can take back **one level that this roll would have given**, or half the Bytes from this run. It never goes below what you had before you finished the game.
+
+**When you get a roll (fixed triggers, never bought):** beating Story 1 (one big roll), beating Story 2, every 10th Overtime board, and each player level up.
+
+**The table (3 dice, 3 to 18, odds shown on screen before rolling):**
+
+| Total | Chance | SAFE ROLL | RISK IT |
+|---|---|---|---|
+| 3-5 | 4.6% | nothing | lose 1 ability level (only from this roll's gain) or half this run's Bytes |
+| 6-8 | 21.3% | 50 Bytes | nothing |
+| 9-12 | 48.1% | 150 Bytes | +1 level to an ability you choose |
+| 13-15 | 21.3% | +1 level to an ability you choose | +2 levels |
+| 16-17 | 4.2% | +2 levels | an epic skin you don't own yet |
+| 18 | 0.5% | an epic skin | **every ability +1 level** |
+| Triple (1-1-1, 4-4-4...) | 2.8% | doubles the prize | doubles the prize; a "lose" is cancelled |
+
+**Beating Story 1 the first time:** one roll that can't go below "+1 level to every ability". So you always feel the big reward, but you still don't jump to Lv 5 at once.
+
+**Not a slot machine (studio rule 8):** board-game dice on the desk, no reels, no coins or "JACKPOT", odds always visible, rolls never sold, no rerolls for Bytes, and each roll is fixed by a seed so reloading can't change it.
+
+**Build step:** after step 4 (abilities), as step 4b: the roll screen, the table as plain functions, and tests that check each total gives its prize and SAFE ROLL never loses progress.
