@@ -1,0 +1,40 @@
+/* Touch controls laid out like a handheld: a big pad on the left, B and A on the right (B lower, A higher).
+   Portrait phones: the controls fill the empty space under the screen. Landscape phones: pad | screen | buttons. */
+.buttons{display:grid;grid-template-columns:auto auto;grid-template-areas:". a" "b a" "p p";align-items:end;gap:6px 18px;justify-items:center}
+.buttons #actionButton{grid-area:a;align-self:start}
+.buttons .power-button{grid-area:b;transform:translateY(18px)}
+.buttons .pause-button{grid-area:p;margin-top:22px}
+.power-button span{background:#6a7bd0;box-shadow:0 5px #36407a,inset 2px 2px #a9b6f2}
+.power-button.empty span{background:#4b4560;box-shadow:0 5px #2a2638,inset 2px 2px #6b6384;color:#a99abd}
+.action-button:active span{transform:translateY(2px) scale(.97);transition:transform 80ms}
+body.era-04 .power-button span{background:radial-gradient(circle at 35% 30%,#e3ecf5,#7f95b0 70%);color:#06263d}
+
+@media (max-width:800px) and (orientation:portrait){
+  .desk{min-height:100dvh;display:flex;flex-direction:column}
+  .controller{flex:1;align-items:center;justify-content:space-between;padding:12px 6px 18px;max-width:none;width:100%}
+  .dpad{grid-template:repeat(3,58px)/repeat(3,58px)}
+  .dpad button{font-size:20px}
+  .action-button span{width:68px;height:68px;font-size:22px}
+  .buttons{gap:6px 14px}
+  .buttons .power-button{transform:translateY(26px)}
+}
+@media (max-width:360px) and (orientation:portrait){
+  .dpad{grid-template:repeat(3,50px)/repeat(3,50px)}
+  .action-button span{width:58px;height:58px}
+}
+
+/* Landscape phones and small tablets: the screen in the middle, the pad and the buttons in the thumbs' reach. */
+@media (orientation:landscape) and (max-height:560px){
+  .room,footer,.controller-note,#dateLabel{display:none}
+  .desk{width:100%;max-width:none;min-height:100dvh;padding:4px max(12px,env(safe-area-inset-right)) 4px max(12px,env(safe-area-inset-left));display:grid;grid-template-columns:minmax(150px,1fr) auto minmax(150px,1fr);grid-template-rows:auto 1fr;grid-template-areas:"head head head" "pad screen btn";align-items:center;column-gap:12px}
+  .masthead{grid-area:head;height:34px}
+  .computer{grid-area:screen;width:min(calc((100dvh - 80px) * 5 / 3 + 28px),62vw);padding:6px 8px 4px;border-radius:14px}
+  .computer-top{height:18px}
+  .computer-bottom{height:24px}
+  .bezel{padding:5px;border-width:3px;border-radius:14px}
+  .controller{display:contents}
+  .dpad{grid-area:pad;justify-self:center;grid-template:repeat(3,52px)/repeat(3,52px)}
+  .buttons{grid-area:btn;justify-self:center}
+  .action-button span{width:60px;height:60px}
+  .pause-button span{display:none}
+}

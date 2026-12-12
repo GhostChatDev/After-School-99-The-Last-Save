@@ -81,6 +81,9 @@
   let shake = 0, flash = 0, flashColor = '#fff';
   const particles = [];
   let lastMove = 0;
+  // B button power-up: Undo rewinds Sip and every enemy one step. UNDO_CHARGES per mission (count).
+  const UNDO_CHARGES = 1;
+  let undos = UNDO_CHARGES;
   const par = M.par || []; // the shortest winning route per mission (precomputed in js/missions.js)
 
   /* ---------- drawing helpers ---------- */
@@ -583,6 +586,7 @@
     missionIndex = i;
     L = LOGIC.parse(M.missions[i]);
     state = LOGIC.newGame(L); prev = null;
+    undos = UNDO_CHARGES; powerLabel();
     mode = 'intro';
     const act = M.actOf(i);
     const firstOfAct = M.acts.some(function (a) { return a.from === i; });
@@ -665,6 +669,22 @@
     return true;
   }
 
+  function powerLabel() {
+    const b = document.getElementById('powerButton'), l = document.getElementById('powerLabel');
+    if (l) l.textContent = 'UNDO ×' + undos;
+    if (b) b.classList.toggle('empty', undos < 1);
+  }
+  // B / U / Z / Backspace: undo one step during play, if a charge is left.
+  function usePower() {
+    if (mode !== 'play') { toast('B: Undo works while you play'); return; }
+    if (undos < 1) { toast('No Undo left in this mission'); return; }
+    if (!prev) { toast('Nothing to undo yet: take a step first'); return; }
+    state = prev; prev = null; undos--; stepAt = performance.now() - STEP_MS;
+    powerLabel(); sfx('portal'); flash = 0.2; flashColor = '#a9b6f2';
+    if (audio) audio.setTension(nearGlitch());
+    toast('Undo! One step back (' + undos + ' left)');
+  }
+
   function toggleSound() {
     save.sound = !save.sound; store();
     if (audio) { audio.setEnabled(save.sound); if (save.sound) audio.play(mode === 'play' || mode === 'intro' ? audio.songFor(missionIndex, M.missions.length) : 'title'); }
@@ -676,7 +696,7 @@
     panel('HOW TO PLAY', ['Move Sip one square at a time: arrow keys, WASD, swipe, or the pad below.',
       'Collect every ✦ spark, then reach the floppy disk. Every spark makes Sip longer, and Sip cannot cross itself.',
       'Dust bunnies walk in lines. Viruses crawl along walls. Glitches hunt you every second step, but your tail blocks them.',
-      'A: select. P or Esc: pause. R: restart the mission.'], [[mode === 'menu' && L ? 'RESUME' : 'OK', function () { if (mode === 'menu' && L) play(); else title(); }]], { wide: true });
+      'A: select. B (or U, Z, Backspace): Undo one step, once per mission. P or Esc: pause. R: restart the mission.'], [[mode === 'menu' && L ? 'RESUME' : 'OK', function () { if (mode === 'menu' && L) play(); else title(); }]], { wide: true });
   }
 
   /* ---------- input: keyboard, the pad (mouse, finger, held down), swipes ---------- */
@@ -692,6 +712,7 @@
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') { if (!pause() && mode === 'menu') play(); e.preventDefault(); return; }
     if ((e.key === 'r' || e.key === 'R') && mode === 'play') { restart(); return; }
+    if (['b', 'B', 'u', 'U', 'z', 'Z', 'Backspace'].indexOf(e.key) >= 0) { e.preventDefault(); usePower(); return; }
     if (e.key === 'Enter' || e.key === ' ') {
       if (document.activeElement && document.activeElement.tagName === 'BUTTON' && !ui.contains(document.activeElement)) return;
       e.preventDefault(); action(); return;
@@ -713,6 +734,7 @@
   });
   ['pointerup', 'pointercancel', 'pointerleave', 'blur'].forEach(function (n) { window.addEventListener(n, releaseHold); });
   document.getElementById('actionButton').addEventListener('click', action);
+  document.getElementById('powerButton').addEventListener('click', usePower);
   document.getElementById('pauseButton').addEventListener('click', function () {
     if (pause()) return;
     if (mode === 'menu' && L) { play(); return; }
