@@ -41,10 +41,10 @@
     return x < 0 || y < 0 || x >= L.w || y >= L.h ? '#' : L.grid[y][x];
   }
 
-  function newGame(L) {
+  function newGame(L, opts) {
     return { L: L, body: [L.start.slice()], mask: 0, got: 0, total: L.frags.length, hasKey: false,
       bugs: L.bugs.map(function (b) { return { kind: b.kind, x: b.x, y: b.y, dx: b.dx, dy: b.dy, px: b.x, py: b.y }; }),
-      status: 'play', cause: '', events: [], moves: 0 };
+      status: 'play', cause: '', events: [], moves: 0, hard: !!(opts && opts.hard) };
   }
 
   // Squares no enemy enters: walls, corrupt sectors, doors, the exit, portals and the key.
@@ -124,7 +124,9 @@
     const n = Object.assign({}, s, { events: [], moves: s.moves + 1 });
     const die = function (cause) { n.status = 'dead'; n.cause = cause; n.events.push('die'); return n; };
     const c = cell(L, nx, ny);
-    if (c === '#') return die('wall');
+    // Phase skill: an armed phase lets Pip pass through ONE wall (the charge is spent on use).
+    if (c === '#' && (s.phase || 0) > 0) { n.phase = s.phase - 1; n.events.push('phase'); }
+    else if (c === '#') return die('wall');
     if (c === 'x') return die('spike');
     if (c === 'D' && !s.hasKey) return die('door');
     if (c === 'E' && s.got < s.total) return die('gate');
@@ -139,11 +141,16 @@
     if (ate) { n.mask = s.mask | (1 << fi); n.got = s.got + 1; n.events.push(n.got === n.total ? 'last' : 'frag'); }
     if (cell(L, nx, ny) === 'K' && !s.hasKey) { n.hasKey = true; n.events.push('key'); }
     if (cell(L, nx, ny) === 'E') { n.status = 'won'; n.events.push('win'); return n; }
-    const glitchTurn = n.moves % 2 === 0;
+    // Hard Mode: the glitch hunts on EVERY step, not every second one.
+    const glitchTurn = s.hard || n.moves % 2 === 0;
     const taken = new Set();
+    // Freeze skill: while frozen steps remain, no enemy moves at all.
+    const frozen = (s.frozen || 0) > 0;
+    if (frozen) n.frozen = s.frozen - 1;
     n.bugs = s.bugs.map(function (b) {
       let o;
-      if (b.kind === 'glitch') o = glitchTurn ? moveGlitch(L, b, [nx, ny], n.body, taken) : { kind: b.kind, x: b.x, y: b.y, dx: 0, dy: 0 };
+      if (frozen) o = { kind: b.kind, x: b.x, y: b.y, dx: b.dx, dy: b.dy, alert: false };
+      else if (b.kind === 'glitch') o = glitchTurn ? moveGlitch(L, b, [nx, ny], n.body, taken) : { kind: b.kind, x: b.x, y: b.y, dx: 0, dy: 0 };
       else if (b.kind === 'virus') o = moveVirus(L, b);
       else if (b.kind === 'monitor') o = moveMonitor(L, b, [nx, ny], n.body, taken);
       else o = moveDust(L, b);
@@ -217,12 +224,23 @@
   // Steps the player really took, undone ones included: used for the HUD, stars and best routes.
   function stepsTaken(s) { return s.moves + (s.spent || 0); }
 
+  // Pip-only Undo: rewinds Pip (body, length, sparks, key) to the step before, but the enemies
+  // KEEP their moves and the enemy rhythm keeps ticking. Steps already taken still count.
+  // Returns null when there is nothing to undo or an enemy now stands where Pip would return.
+  function undoPip(before, now) {
+    if (!before || !now || before === now) return null;
+    const body = before.body.map(function (p) { return p.slice(); });
+    for (const b of now.bugs) for (const p of body) if (b.x === p[0] && b.y === p[1]) return null;
+    return Object.assign({}, now, { body: body, mask: before.mask, got: before.got,
+      hasKey: before.hasKey, opened: before.opened, status: 'play', cause: '', events: ['undo'] });
+  }
+
   // What a square looks like right now: the key is gone once Sip has it (an Undo puts it back).
   function shownTile(L, s, x, y) {
     const c = cell(L, x, y);
     return (c === 'K' && s && s.hasKey) ? '.' : c;
   }
 
-  const api = { DIRS: DIRS, parse: parse, cell: cell, shownTile: shownTile, newGame: newGame, step: step, undo: undo, stepsTaken: stepsTaken, solve: solve, key: key, pipPose: pipPose, monitorSees: monitorSees, MONITOR_SIGHT: MONITOR_SIGHT };
+  const api = { DIRS: DIRS, parse: parse, cell: cell, shownTile: shownTile, newGame: newGame, step: step, undo: undo, undoPip: undoPip, stepsTaken: stepsTaken, solve: solve, key: key, pipPose: pipPose, monitorSees: monitorSees, MONITOR_SIGHT: MONITOR_SIGHT };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Logic = api;
 })(typeof self !== 'undefined' ? self : this);
