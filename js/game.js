@@ -533,26 +533,13 @@
   function start() {
     sfx('boot');
     if (audio) audio.play('title');
-    if (needsWelcomeGift()) { welcomeGift(); return; }
     if (!save.seenOpening) { story(); return; }
     title();
   }
   function story() {
     mode = 'story';
     save.seenOpening = true; store();
-    const afterStory = function () { if (needsWelcomeGift()) welcomeGift(); else title(); };
-    panel('NOV 23, 1999', M.opening, [['BEGIN', afterStory], ['SKIP', afterStory]], { type: true, wide: true });
-  }
-  function welcomeGift() {
-    mode = 'story';
-    panel('WELCOME TO THE COMPUTER CLUB', [
-      '◆ 100 Bytes', 'SKIP ×5 passes', 'UNDO +3 stock',
-      'One gift for this save. Claim it and play.'
-    ], [['CLAIM & PLAY', function () {
-      const gift = PROG.welcomeGift(bank);
-      if (gift.ok) { bank = gift.p; storeBank(); syncSkins(); sfx('buy'); }
-      title();
-    }]]);
+    panel('NOV 23, 1999', M.opening, [['BEGIN', title], ['SKIP', title]], { type: true, wide: true });
   }
   // Story 2: its one screen of story (BEGIN or SKIP), then its mission list.
   // The console and theme follow the story: FC-99 family computer (1999) or FC-04 POCKET handheld (2004).
@@ -592,6 +579,7 @@
     mode = 'title';
     if (audio) audio.play('title');
     const buttons = [];
+    if (needsWelcomeGift()) buttons.push(['🎁 WELCOME GIFT: ◆ 100 + SKIP ×5 + UNDO ×3', claimWelcomeGift]);
     if (save.unlocked > 1 && !save.done) buttons.push(['CONTINUE: MISSION ' + save.unlocked, function () { intro(save.unlocked - 1); }]);
     buttons.push([save.unlocked > 1 ? 'NEW GAME' : 'START', function () { intro(0); }]);
     if (bank) buttons.push(['UPGRADES ◆ ' + bank.bytes, upgrades]);
@@ -601,7 +589,16 @@
     buttons.push(['FACE CLOSET', closet]);
     buttons.push(['THE STORY', story]);
     if (M2) buttons.push(["STORY 2: AFTER SCHOOL '04", storyTwo]);
-    panel("AFTER SCHOOL '99", ['THE LAST SAVE', '✦ ' + save.stars + ' stars'], buttons);
+    const lines = ['THE LAST SAVE', '✦ ' + save.stars + ' stars'];
+    if (needsWelcomeGift()) lines.push('A one-time welcome gift is waiting: claim it above.');
+    panel("AFTER SCHOOL '99", lines, buttons);
+  }
+  function claimWelcomeGift() {
+    const gift = PROG.welcomeGift(bank);
+    if (!gift.ok) { toast(gift.reason); title(); return; }
+    bank = gift.p; storeBank(); syncSkins(); sfx('buy');
+    toast('Welcome gift claimed: ◆ 100, SKIP ×5, UNDO +3!');
+    title();
   }
   function missions() { if (story2) missionsFallback(); else desktop(); }
   // MENU inside a story: Story 2 goes back to its own mission list (and stays on the FC-04), Story 1 to the title.
