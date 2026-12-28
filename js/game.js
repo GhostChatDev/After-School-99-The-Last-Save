@@ -866,7 +866,9 @@
           }, showClearPanel);
         }]);
         const skip = skipButton(nextSkipClaimId('double'), '+◆ ' + got, function (current) {
-          return PROG.addBytes(current, got);
+          const claim = PROG.claimDoubleBytes(current, got, doubleClaimedThisClear, null, true);
+          if (!claim.ok) throw new Error(claim.reason);
+          return claim.p;
         }, function () {
           doubleClaimedThisClear = true;
           const goal2 = PROG.nextGoal(bank);
@@ -1021,9 +1023,9 @@
     shop.appendChild(adB);
     if (bank.skipPasses > 0 && !PROG.undoStockFull(bank)) {
       const skip = skipButton(nextSkipClaimId('undo'), '+' + PROG.UNDO_PACK, function (current) {
-        const next = PROG.clean(current);
-        next.undoStock = Math.min(PROG.MAX_UNDO_STOCK, next.undoStock + PROG.UNDO_PACK);
-        return next;
+        const pack = PROG.buyUndoPackAd(current, null, true);
+        if (!pack.ok) throw new Error(pack.reason);
+        return pack.p;
       }, upgrades);
       if (skip) {
         const b = el('button', 'upgrade-buy', skip[0]);

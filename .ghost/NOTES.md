@@ -4,18 +4,18 @@ Written by Ghost Code from the task's records after each save.
 
 ## Goal
 
-Section 7 step 1 rules are implemented in js/progress.js; old saves still load and the gift is granted only once across reloads; tests/retention.test.cjs runs through npm test and the full test command is green; js/game.js and screens are unchanged.
+PR #42 is merged; a new save can claim the welcome gift once after the story and it stays claimed after reload; all four ad rewards offer a working Skip Pass alternative that grants the same reward without using an ad slot; existing saves and tests still pass; no step 3–5 features are added.
 
 ## Done
 
-- Read the plan, project rules, progress code, and test setup
-- js/progress.js: implement only section 7 step 1 rules
-- tests/retention.test.cjs: cover gifts, reloads, old saves, and rules
-- package.json: add the retention tests to npm test
+- Verify PR #42 checks and merge status
 
 ## Left
 
-- Fix the review finding, rerun tests and checks, and report results (in progress: its work so far is in this save, not checked yet)
+- Read the current story, menu, and four ad-reward paths (in progress: its work so far is in this save, not checked yet)
+- Build the one-time welcome gift screen and save flow
+- Wire Skip Pass buttons into all four ad rewards
+- Add behavior tests, run the app checks, and commit the finished step
 
 ## Decisions
 
@@ -24,9 +24,10 @@ Section 7 step 1 rules are implemented in js/progress.js; old saves still load a
 
 ## Files touched
 
+- js/game.js
 - js/progress.js
 - package.json
 - retention.test.cjs
 - tests/retention.test.cjs
 
-<!-- Ghost Code wrote: 21b8f8,fee514,3b88cb,03cb23,26c3ab,a35f69,0b1e04,d79c6c,51c6dd,888542,097656,6c303c,866bed,b11780,4ed845,cda1c3,9d469e,851772,887546 -->
+<!-- Ghost Code wrote: 21b8f8,fee514,3b88cb,d68f42,26c3ab,10ed7a,888542,a34c29,ca4f65,a779e4,cebd01,6c303c,866bed,b11780,4ed845,a923dc,cda1c3,9d469e,851772,887546 -->

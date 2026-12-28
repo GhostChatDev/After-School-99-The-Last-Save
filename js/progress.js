@@ -154,10 +154,10 @@
     return { ok: true, p: c };
   }
   // Same pack after a rewarded ad (one daily ad slot).
-  function buyUndoPackAd(p, day) {
+  function buyUndoPackAd(p, day, skipAd) {
     const c = clean(p);
     if (c.undoStock + UNDO_PACK > MAX_UNDO_STOCK) return { ok: false, reason: 'Undo stock is full (' + MAX_UNDO_STOCK + ')', p: c };
-    const slot = useAdSlot(c, day);
+    const slot = skipAd ? { ok: true, p: c, left: adsLeft(c, day) } : useAdSlot(c, day);
     if (!slot.ok) return slot;
     const n = slot.p; n.undoStock += UNDO_PACK;
     return { ok: true, p: n, left: slot.left };

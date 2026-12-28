@@ -147,6 +147,65 @@ test('a partial Skip reward cannot reset the gift or starter quests after a relo
   assert.equal(P.completeStarterQuest(loaded, 'bootUp').ok, false, 'the quest stays complete');
 });
 
+test('Skip rewards use the existing double, Undo and reroll rules without an ad slot', () => {
+  let p = P.welcomeGift(P.blank()).p;
+  p.adDay = '2026-12-28';
+  p.adCount = P.DAILY_AD_CAP;
+
+  const doubled = P.useSkipPass(p, {
+    id: 'double:1',
+    grant(current) {
+      const claim = P.claimDoubleBytes(current, 40, false, '2026-12-28', true);
+      if (!claim.ok) throw new Error(claim.reason);
+      return claim.p;
+    }
+  });
+  assert.equal(doubled.ok, true);
+  p = doubled.p;
+  assert.equal(p.bytes, 140);
+  assert.equal(p.adCount, P.DAILY_AD_CAP);
+
+  const undo = P.useSkipPass(p, {
+    id: 'undo:1',
+    grant(current) {
+      const pack = P.buyUndoPackAd(current, '2026-12-28', true);
+      if (!pack.ok) throw new Error(pack.reason);
+      return pack.p;
+    }
+  });
+  assert.equal(undo.ok, true);
+  p = undo.p;
+  assert.equal(p.undoStock, 6);
+  assert.equal(p.adCount, P.DAILY_AD_CAP);
+
+  const before = P.clean(p);
+  const first = P.rollFor(before, 'act1', 'all');
+  p = first.p;
+  const rerolled = P.useSkipPass(p, {
+    id: 'reroll:1',
+    grant(current) {
+      const roll = P.rerollDiceFor(before, current, 'act1', 'all', first.prize, '2026-12-28', true);
+      if (!roll) throw new Error('Bonus roll unavailable');
+      return roll.p;
+    }
+  });
+  assert.equal(rerolled.ok, true);
+  p = rerolled.p;
+  assert.equal(p.rerolled.act1, true);
+  assert.equal(p.adCount, P.DAILY_AD_CAP);
+});
+
+test('a failed Skip reward callback does not spend the pass', () => {
+  const p = P.welcomeGift(P.blank()).p;
+  assert.throws(() => P.useSkipPass(p, {
+    id: 'full:undo',
+    grant() { throw new Error('Undo stock is full'); }
+  }), /Undo stock is full/);
+  const storage = memStorage();
+  P.save(storage, p);
+  assert.equal(P.load(storage).skipPasses, 5);
+});
+
 test('saved Skip Passes are capped at 9 and invalid values are cleaned safely', () => {
   assert.equal(P.clean({ skipPasses: 99 }).skipPasses, 9);
   assert.equal(P.clean({ skipPasses: -2 }).skipPasses, 0);
