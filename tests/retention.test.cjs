@@ -129,6 +129,24 @@ test('a Skip Pass is not spent when the reward is invalid or its grant fails', (
   assert.equal(failed.p.skipClaims.failed, undefined);
 });
 
+test('a partial Skip reward cannot reset the gift or starter quests after a reload', () => {
+  const storage = memStorage();
+  let p = P.welcomeGift(P.blank()).p;
+  p = P.completeStarterQuest(p, 'bootUp').p;
+  const result = P.useSkipPass(p, {
+    id: 'partial-reward',
+    grant() { return { bytes: 999 }; }
+  });
+  assert.equal(result.ok, true);
+  P.save(storage, result.p);
+  const loaded = P.load(storage);
+  assert.equal(loaded.bytes, 999);
+  assert.equal(loaded.gifted, true);
+  assert.equal(loaded.quests.bootUp, true);
+  assert.equal(P.welcomeGift(loaded).ok, false, 'the gift stays claimed');
+  assert.equal(P.completeStarterQuest(loaded, 'bootUp').ok, false, 'the quest stays complete');
+});
+
 test('saved Skip Passes are capped at 9 and invalid values are cleaned safely', () => {
   assert.equal(P.clean({ skipPasses: 99 }).skipPasses, 9);
   assert.equal(P.clean({ skipPasses: -2 }).skipPasses, 0);

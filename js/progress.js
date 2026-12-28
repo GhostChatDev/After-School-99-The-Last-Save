@@ -102,7 +102,10 @@
     c.skipClaims[rewardId] = true;
     const granted = reward.grant(c);
     if (!granted || typeof granted !== 'object') return { ok: false, reason: 'Reward grant must return progress', p: clean(p) };
-    const rewarded = clean(granted);
+    // A partial callback result changes only the fields it returns; one-time flags stay claimed.
+    const rewarded = clean(Object.assign({}, c, granted));
+    rewarded.gifted = c.gifted || rewarded.gifted;
+    STARTER_QUESTS.forEach(function (q) { rewarded.quests[q.id] = c.quests[q.id] || rewarded.quests[q.id]; });
     // A callback must not be able to restore the spent pass or clear this claim.
     rewarded.skipPasses = c.skipPasses;
     rewarded.skipClaims = Object.assign({}, rewarded.skipClaims, c.skipClaims);
