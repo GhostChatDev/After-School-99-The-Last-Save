@@ -10,6 +10,16 @@
   const UNDO_PACK = 3;
   const UNDO_PACK_COST = 30;
   const MAX_UNDO_STOCK = 99;
+  // Retention step 1: one welcome gift per save, and Skip Passes capped at 9.
+  const WELCOME_BYTES = 100;
+  const WELCOME_SKIP_PASSES = 5;
+  const WELCOME_UNDO = UNDO_PACK;
+  const MAX_SKIP_PASSES = 9;
+  const STARTER_QUESTS = [
+    { id: 'bootUp', name: 'Boot Up', bytes: 50, skipPasses: 1 },
+    { id: 'tinkerer', name: 'Tinkerer', bytes: 30, skipPasses: 0 },
+    { id: 'freshLook', name: 'Fresh Look', bytes: 40, skipPasses: 0 }
+  ];
   // The five skills. Equip up to 3 before a mission; each active skill works 3 times per mission
   // (Undo instead spends its charges: level charges + bought stock, so grinding buys more).
   const SKILL_USES = 3;
@@ -31,13 +41,17 @@
     { id: 'freeze', name: 'Deep Freeze', what: function (lv) { return 'Freeze all enemies for ' + (2 + lv) + ' steps (3 uses per mission)'; } },
     { id: 'phase', name: 'Phase Shift', what: function (lv) { return 'Pass through ' + (lv >= 3 ? '2 walls' : '1 wall') + ' per use (3 uses per mission)'; } }
   ];
-  function blank() { return { bytes: 0, earned: 0, levels: { undo: 1, shield: 1, boost: 1, freeze: 1, phase: 1 }, rolled: {}, rerolled: {}, rolls: 0, adDay: '', adCount: 0, undoStock: 0, loadout: DEFAULT_LOADOUT.slice(), hard: false }; }
+  function blank() { return { bytes: 0, earned: 0, levels: { undo: 1, shield: 1, boost: 1, freeze: 1, phase: 1 }, rolled: {}, rerolled: {}, rolls: 0, adDay: '', adCount: 0, undoStock: 0, loadout: DEFAULT_LOADOUT.slice(), hard: false, skipPasses: 0, gifted: false, skipClaims: {}, quests: { bootUp: false, tinkerer: false, freshLook: false } }; }
   function clean(v) {
     const b = blank();
     if (!v || typeof v !== 'object') return b;
     if (Number.isSafeInteger(v.bytes) && v.bytes >= 0) b.bytes = v.bytes;
     if (Number.isSafeInteger(v.earned) && v.earned >= 0) b.earned = v.earned;
     if (Number.isSafeInteger(v.rolls) && v.rolls >= 0) b.rolls = v.rolls;
+    if (Number.isSafeInteger(v.skipPasses) && v.skipPasses >= 0) b.skipPasses = Math.min(MAX_SKIP_PASSES, v.skipPasses);
+    b.gifted = v.gifted === true;
+    if (v.skipClaims && typeof v.skipClaims === 'object') for (const k in v.skipClaims) if (v.skipClaims[k] === true) b.skipClaims[k] = true;
+    STARTER_QUESTS.forEach(function (q) { b.quests[q.id] = !!(v.quests && v.quests[q.id] === true); });
     POWERS.forEach(function (p) {
       const lv = v.levels && v.levels[p.id];
       if (Number.isSafeInteger(lv)) b.levels[p.id] = Math.max(1, Math.min(MAX_LEVEL, lv));
@@ -63,6 +77,52 @@
   }
   function load(storage) { try { return clean(JSON.parse(storage.getItem(KEY) || 'null')); } catch (_) { return blank(); } }
   function save(storage, p) { try { storage.setItem(KEY, JSON.stringify(clean(p))); } catch (_) { /* private mode: play on */ } }
+
+  /* ---------- Retention step 1: welcome gift, Skip Passes, streaks and starter quests ---------- */
+  // Claim once per save. Calling it again, including after a reload, changes nothing.
+  function welcomeGift(p) {
+    const c = clean(p);
+    if (c.gifted) return { ok: false, reason: 'Welcome gift already claimed', p: c };
+    c.bytes += WELCOME_BYTES;
+    c.earned += WELCOME_BYTES;
+    c.skipPasses = Math.min(MAX_SKIP_PASSES, c.skipPasses + WELCOME_SKIP_PASSES);
+    c.undoStock = Math.min(MAX_UNDO_STOCK, c.undoStock + WELCOME_UNDO);
+    c.gifted = true;
+    return { ok: true, p: c, bytes: WELCOME_BYTES, skipPasses: WELCOME_SKIP_PASSES, undo: WELCOME_UNDO };
+  }
+  // Spend one pass for a named reward. The claim ID is saved before the reward callback
+  // runs, so the same reward cannot be granted twice, even if that callback saves and reloads.
+  function useSkipPass(p, rewardId, grant) {
+    const c = clean(p);
+    if (typeof rewardId !== 'string' || rewardId.length === 0) return { ok: false, reason: 'A reward ID is required', p: c };
+    if (c.skipClaims[rewardId]) return { ok: false, reason: 'Skip reward already claimed', p: c };
+    if (c.skipPasses < 1) return { ok: false, reason: 'No Skip Passes left', p: c };
+    c.skipPasses -= 1;
+    c.skipClaims[rewardId] = true;
+    let rewarded = c;
+    if (typeof grant === 'function') rewarded = clean(grant(c));
+    // A callback must not be able to restore the spent pass or clear this claim.
+    rewarded.skipPasses = c.skipPasses;
+    rewarded.skipClaims = Object.assign({}, rewarded.skipClaims, c.skipClaims);
+    return { ok: true, p: rewarded, rewardId: rewardId };
+  }
+  // Consecutive clears add 10% each: streak 0 = +0%, streak 1 = +10%, cap = +50%.
+  function streakBonus(n) {
+    const streak = Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+    return Math.min(50, streak * 10);
+  }
+  // Complete one starter quest once. Its Bytes and Skip Pass are granted with the flag.
+  function completeStarterQuest(p, id) {
+    const c = clean(p);
+    const quest = STARTER_QUESTS.find(function (q) { return q.id === id; });
+    if (!quest) return { ok: false, reason: 'Unknown starter quest', p: c };
+    if (c.quests[id]) return { ok: false, reason: quest.name + ' already complete', p: c };
+    c.bytes += quest.bytes;
+    c.earned += quest.bytes;
+    c.skipPasses = Math.min(MAX_SKIP_PASSES, c.skipPasses + quest.skipPasses);
+    c.quests[id] = true;
+    return { ok: true, p: c, quest: quest };
+  }
 
   // What the powers do at a level.
   function undoCharges(p) { return p.levels.undo + (p.undoStock || 0); }
@@ -289,6 +349,8 @@
 
   const api = { KEY: KEY, MAX_LEVEL: MAX_LEVEL, CONTINUE_COST: CONTINUE_COST, DAILY_AD_CAP: DAILY_AD_CAP, PRICES: PRICES, POWERS: POWERS,
     SKILLS: SKILLS, SKILL_USES: SKILL_USES, MAX_EQUIPPED: MAX_EQUIPPED, UNDO_PACK: UNDO_PACK, UNDO_PACK_COST: UNDO_PACK_COST, MAX_UNDO_STOCK: MAX_UNDO_STOCK, DEFAULT_LOADOUT: DEFAULT_LOADOUT,
+    WELCOME_BYTES: WELCOME_BYTES, WELCOME_SKIP_PASSES: WELCOME_SKIP_PASSES, WELCOME_UNDO: WELCOME_UNDO, MAX_SKIP_PASSES: MAX_SKIP_PASSES, STARTER_QUESTS: STARTER_QUESTS,
+    welcomeGift: welcomeGift, useSkipPass: useSkipPass, streakBonus: streakBonus, completeStarterQuest: completeStarterQuest,
     has: has, skill: skill, toggleSkill: toggleSkill, buyUndoPack: buyUndoPack, buyUndoPackAd: buyUndoPackAd, undoStockFull: undoStockFull,
     blank: blank, clean: clean, load: load, save: save,
     undoCharges: undoCharges, shieldCharges: shieldCharges, price: price, upgrade: upgrade, missionBytes: missionBytes, addBytes: addBytes,
