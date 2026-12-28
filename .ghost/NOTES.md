@@ -23,11 +23,16 @@ PR #40's missing work is finished on the working branch, all tests and checks pa
 
 ## Files touched
 
+- BOARD.md
+- CONTRACT.md
 - RETENTION-PLAN.md
 - css/game.css
+- js/game.js
+- js/logic.js
+- js/progress.js
 - package.json
 - tests/loadout.test.cjs
 - tests/reviewer_fixes.test.cjs
 - tests/skills.test.cjs
 
-<!-- Ghost Code wrote: 21b8f8,fee514,3b88cb,a56118,26c3ab,5de0c1,888542,d281a8,16315f,053a5a,6c303c,674171,a96f8d,4ed845,fd2e8d,ebdbf3,9d469e,77148d,3574ce,15c2cb -->
+<!-- Ghost Code wrote: 21b8f8,fee514,3b88cb,a56118,26c3ab,5de0c1,888542,d281a8,16315f,053a5a,6c303c,674171,a96f8d,4ed845,128368,af035b,fd2e8d,ebdbf3,a923dc,5d7429,cda1c3,9d469e,77148d,3574ce,15c2cb -->
