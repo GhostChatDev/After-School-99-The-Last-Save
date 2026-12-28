@@ -44,8 +44,12 @@
   // Bytes, power levels and dice rolls live in their own save (js/progress.js).
   const PROG = window.Progress || null;
   function safeStorage() { try { return window.localStorage; } catch (_) { return { getItem: function () { return null; }, setItem: function () {} }; } }
-  let bank = PROG ? PROG.load(safeStorage()) : null;
-  function storeBank() { if (PROG) PROG.save(safeStorage(), bank); }
+  const progressStorage = safeStorage();
+  const newProgressSave = !!PROG && !progressStorage.getItem(PROG.KEY);
+  let bank = PROG ? PROG.load(progressStorage) : null;
+  function storeBank() { if (PROG) PROG.save(progressStorage, bank); }
+  function needsWelcomeGift() { return newProgressSave && !!bank && !bank.gifted; }
+  function nextSkipClaimId(prefix) { return prefix + ':' + (Object.keys(bank.skipClaims).length + 1); }
   let shields = 0;
   let continuedThisAttempt = false;
   let doubleClaimedThisClear = false;
@@ -71,7 +75,14 @@
   function skipButton(rewardId, label, grant, refresh) {
     if (!PROG || !bank || bank.skipPasses < 1) return null;
     return ['SKIP ×' + bank.skipPasses + (label ? ' · ' + label : ''), function () {
-      const r = PROG.useSkipPass(bank, { id: rewardId, grant: grant });
+      let r;
+      try {
+        r = PROG.useSkipPass(bank, { id: rewardId, grant: grant });
+      } catch (_) {
+        toast('Reward unavailable: no Skip Pass spent.');
+        if (refresh) refresh();
+        return;
+      }
       if (!r.ok) { toast(r.reason); if (refresh) refresh(); return; }
       bank = r.p; storeBank(); syncSkins(); sfx('buy');
       toast('Skip Pass used: reward claimed instantly.');
@@ -124,7 +135,6 @@
 
   /* ---------- game state ---------- */
   let L = null, state = null, prev = null, missionIndex = 0;
-  let attemptSerial = 0, clearSerial = 0;
   let hist = []; // states BEFORE each move, oldest first: chained Undo (one charge per step back)
   const HIST_MAX = 64;
   let mode = 'boot'; // boot | title | story | intro | play | over | clear | ending | menu
@@ -523,13 +533,14 @@
   function start() {
     sfx('boot');
     if (audio) audio.play('title');
+    if (needsWelcomeGift()) { welcomeGift(); return; }
     if (!save.seenOpening) { story(); return; }
     title();
   }
   function story() {
     mode = 'story';
     save.seenOpening = true; store();
-    const afterStory = function () { if (PROG && bank && !bank.gifted) welcomeGift(); else title(); };
+    const afterStory = function () { if (needsWelcomeGift()) welcomeGift(); else title(); };
     panel('NOV 23, 1999', M.opening, [['BEGIN', afterStory], ['SKIP', afterStory]], { type: true, wide: true });
   }
   function welcomeGift() {
@@ -688,7 +699,6 @@
     state = LOGIC.newGame(L, { hard: !!(bank && bank.hard) }); prev = null; hist = [];
     undos = UNDO_CHARGES; powerLabel(); shields = 0;
     continuedThisAttempt = false; doubleClaimedThisClear = false;
-    attemptSerial += 1; clearSerial += 1;
     // Upgrades: a higher Undo level gives more charges, Antivirus blocks hits. Equipped skills only.
     if (bank) {
       undos = PROG.undoCharges(bank);
@@ -757,7 +767,7 @@
   function renderOverPanel() {
     const opts = PROG && bank ? PROG.canContinue({ prev: prev, continued: continuedThisAttempt }, bank) : { ad: false, bytes: false };
     const lines = [CAUSES[state.cause] || 'Sip lost the signal.', 'The last save remains. Try again?'];
-    if (opts.ad || opts.bytes) {
+    if (opts.ad || opts.bytes || bank.skipPasses > 0) {
       const left = PROG.adsLeft(bank);
       lines.push('Continue from 1 step back (+1 Antivirus shield · caps this run at 2★ · ' + left + '/' + PROG.DAILY_AD_CAP + ' ad spots left today).');
     }
@@ -771,7 +781,9 @@
           applyContinueSuccess('Continued! +1 Antivirus shield (' + slot.left + ' ad spots left today)');
         }, renderOverPanel);
       }]);
-      const skip = skipButton('continue:' + missionIndex + ':' + attemptSerial, '+1 SHIELD', function (current) { return current; }, function () {
+    }
+    if (opts.ad || bank.skipPasses > 0) {
+      const skip = skipButton(nextSkipClaimId('continue'), '+1 SHIELD', function (current) { return current; }, function () {
         applyContinueSuccess('Continued with a Skip Pass! +1 Antivirus shield.');
       });
       if (skip) btns.push(skip);
@@ -836,7 +848,7 @@
     if (trigger) lines.push('Act finished! You earned a roll of the Three Dice of Fortune.');
     function showClearPanel() {
       const btns = [first1];
-      if (PROG && bank && got > 0 && !doubleClaimedThisClear) {
+      if (PROG && bank && got > 0 && !doubleClaimedThisClear && (PROG.adsLeft(bank) > 0 || bank.skipPasses > 0)) {
         if (PROG.adsLeft(bank) > 0) btns.push(['2× BYTES (+◆ ' + got + ' · AD)', function () {
           runRewardedAd('double', function () {
             const c = PROG.claimDoubleBytes(bank, got, doubleClaimedThisClear);
@@ -853,7 +865,7 @@
             showClearPanel();
           }, showClearPanel);
         }]);
-        const skip = skipButton('double:' + missionIndex + ':' + clearSerial, '+◆ ' + got, function (current) {
+        const skip = skipButton(nextSkipClaimId('double'), '+◆ ' + got, function (current) {
           return PROG.addBytes(current, got);
         }, function () {
           doubleClaimedThisClear = true;
@@ -905,11 +917,18 @@
               show();
             }, show);
           }]);
-          const skip = skipButton('reroll:' + trigger, 'KEEP HIGHER', function (current) {
-            const rr = PROG.rerollDiceFor(beforeBank, current, trigger, floor, currentPrize, null, true);
-            if (!rr) throw new Error('Bonus roll unavailable');
-            return rr;
-          }, function () { show(); });
+          let skippedRoll = null;
+          const skip = skipButton(nextSkipClaimId('reroll'), 'KEEP HIGHER', function (current) {
+            skippedRoll = PROG.rerollDiceFor(beforeBank, current, trigger, floor, currentPrize, null, true);
+            if (!skippedRoll) throw new Error('Bonus roll unavailable');
+            return skippedRoll.p;
+          }, function () {
+            if (skippedRoll) {
+              currentDice = skippedRoll.dice;
+              currentPrize = skippedRoll.prize;
+            }
+            show();
+          });
           if (skip) btns.splice(1, 0, skip);
         }
         panel('THREE DICE OF FORTUNE', ['Total ' + currentPrize.total + ': ' + currentPrize.label + '!', lvLine()], btns, { extra: diceRow(currentDice) });
@@ -1000,6 +1019,19 @@
       }, upgrades);
     });
     shop.appendChild(adB);
+    if (bank.skipPasses > 0 && !PROG.undoStockFull(bank)) {
+      const skip = skipButton(nextSkipClaimId('undo'), '+' + PROG.UNDO_PACK, function (current) {
+        const next = PROG.clean(current);
+        next.undoStock = Math.min(PROG.MAX_UNDO_STOCK, next.undoStock + PROG.UNDO_PACK);
+        return next;
+      }, upgrades);
+      if (skip) {
+        const b = el('button', 'upgrade-buy', skip[0]);
+        b.type = 'button';
+        b.addEventListener('click', skip[1]);
+        shop.appendChild(b);
+      }
+    }
     list.appendChild(shop);
     panel('UPGRADES', ['◆ ' + bank.bytes + ' Bytes. Earn them by clearing missions; never sold.'], [['SKILLS (' + bank.loadout.length + '/' + PROG.MAX_EQUIPPED + ')', loadoutScreen], ['BACK', title]], { extra: list, wide: true });
   }
