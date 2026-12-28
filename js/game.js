@@ -362,9 +362,18 @@
     if (state.events.indexOf('near') >= 0 || nearGlitch()) {
       if (Math.floor(t / 250) % 2) text('! GLITCH NEAR !', W / 2, HUD + 18, 14, '#ff5a5a', 'center');
     }
-    if ((state.frozen || 0) > 0) text('FROZEN ' + state.frozen, W - 12, HUD + 17, 14, '#7fd8ff', 'right');
-    else if ((state.phase || 0) > 0) text('PHASE ×' + state.phase, W - 12, HUD + 17, 14, '#ff9ad5', 'right');
-    else if (bank && bank.hard) text('HARD', W - 12, HUD + 17, 14, '#ff6b6b', 'right');
+    const status = [];
+    if ((state.frozen || 0) > 0) status.push(['FROZEN ' + state.frozen, '#7fd8ff']);
+    if ((state.phase || 0) > 0) status.push(['PHASE ×' + state.phase, '#ff9ad5']);
+    if (bank && bank.hard) status.push(['HARD', '#ff6b6b']);
+    if (status.length) {
+      let rx = W - 12;
+      for (let i = status.length - 1; i >= 0; i--) {
+        text(status[i][0], rx, HUD + 17, 14, status[i][1], 'right');
+        g.font = 'bold 14px "Courier New", monospace';
+        rx -= g.measureText(status[i][0]).width + 12;
+      }
+    }
   }
   function nearGlitch() {
     if (!state) return false;
@@ -1050,8 +1059,8 @@
     const back = LOGIC.undoChain(hist, state);
     if (!back) { toast('An enemy stands where Pip would return: move first'); return; }
     state = back.state; hist = back.hist; prev = null; undos--; stepAt = performance.now() - STEP_MS;
-    // Pay the charge from the bought stock first, so the free level charges refill next mission.
-    if (bank && bank.undoStock > 0) { bank.undoStock--; storeBank(); }
+    // Spend free per-mission level charges first; only deduct bought stock once the free charges are used up.
+    if (bank && bank.undoStock > 0 && undos < bank.undoStock) { bank.undoStock = undos; storeBank(); }
     powerLabel(); sfx('portal'); flash = 0.2; flashColor = '#a9b6f2';
     if (audio) audio.setTension(nearGlitch());
     toast('Undo! Pip steps back (' + undos + ' left) · enemies keep their moves');
@@ -1060,6 +1069,7 @@
   function useFreeze() {
     if (mode !== 'play') { toast('Deep Freeze works while you play'); return; }
     if (!skillOn('freeze')) { toast('Deep Freeze is not equipped'); return; }
+    if ((state.frozen || 0) > 0) { toast('Deep Freeze is already active (' + state.frozen + ' steps left)'); return; }
     if (freezeUses < 1) { toast('No Deep Freeze uses left this mission'); return; }
     freezeUses--;
     state = Object.assign({}, state, { frozen: 2 + bank.levels.freeze });
@@ -1069,6 +1079,7 @@
   function usePhase() {
     if (mode !== 'play') { toast('Phase Shift works while you play'); return; }
     if (!skillOn('phase')) { toast('Phase Shift is not equipped'); return; }
+    if ((state.phase || 0) > 0) { toast('Phase Shift is already armed (×' + state.phase + ' left)'); return; }
     if (phaseUses < 1) { toast('No Phase Shift uses left this mission'); return; }
     phaseUses--;
     state = Object.assign({}, state, { phase: bank.levels.phase >= 3 ? 2 : 1 });

@@ -36,15 +36,13 @@ test('chained undo refuses a rewind into an enemy, keeping the history intact', 
   assert.equal(hist.length, 1, 'a refused rewind does not eat the history');
 });
 
-test('phase shift cannot cross the outer border', () => {
+test('phase shift cannot cross or enter the outer border', () => {
   const L = Logic.parse({ title: 'edge', map: ['#####', '#P.o#', '#...#', '#..E#', '#####'] });
   const s = Object.assign(Logic.newGame(L), { phase: 1 });
-  const out = Logic.step(s, 'up'); // phasing onto the border tile (still inside the grid) is allowed
-  assert.equal(out.status, 'play');
-  const out2 = Logic.step(Object.assign({}, s, { body: [[1, 0]], phase: 1 }), 'up'); // leaving the grid is not
-  assert.equal(out2.status, 'dead', 'the edge of the map stays solid even with a phase armed');
-  assert.equal(out2.cause, 'wall');
-  assert.ok(out2.body.every(p => p[0] >= 0 && p[1] >= 0 && p[0] < L.w && p[1] < L.h), 'Pip never leaves the board');
+  const out = Logic.step(s, 'up'); // outer border frame stays solid
+  assert.equal(out.status, 'dead', 'the outer border stays solid even with a phase armed');
+  assert.equal(out.cause, 'wall');
+  assert.ok(out.body.every(p => p[0] > 0 && p[1] > 0 && p[0] < L.w - 1 && p[1] < L.h - 1), 'Pip stays inside the border');
 });
 
 test('phase shift still passes an inner wall', () => {
@@ -70,4 +68,28 @@ test('the shop disables the ad button when the stock is full (wiring)', () => {
   assert.match(src, /adB\.disabled\s*=\s*PROG\.adsLeft\(bank\) < 1 \|\| PROG\.undoStockFull\(bank\)/);
   assert.match(src, /LOGIC\.undoChain\(hist, state\)/, 'B uses the chained rewind');
   assert.match(src, /hist\.push\(state\)/, 'every move is recorded for chained rewinds');
+});
+
+test('removing the last equipped skill keeps an empty loadout instead of refilling defaults', () => {
+  let p = P.blank();
+  p = P.toggleSkill(p, 'undo').p;
+  p = P.toggleSkill(p, 'shield').p;
+  const last = P.toggleSkill(p, 'boost');
+  assert.ok(last.ok && !last.on);
+  assert.deepEqual(last.p.loadout, []);
+  assert.deepEqual(P.clean(last.p).loadout, []);
+  const equip = P.toggleSkill(last.p, 'freeze');
+  assert.ok(equip.ok && equip.on);
+  assert.deepEqual(equip.p.loadout, ['freeze']);
+  assert.deepEqual(P.clean({ loadout: ['bogus'] }).loadout, P.DEFAULT_LOADOUT);
+});
+
+test('undo spends free level charges before bought stock, and active skills block double-cast (wiring)', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'game.js'), 'utf8');
+  assert.match(src, /undos < bank\.undoStock[\s\S]*bank\.undoStock = undos/);
+  assert.match(src, /if \(\(state\.frozen \|\| 0\) > 0\)/);
+  assert.match(src, /if \(\(state\.phase \|\| 0\) > 0\)/);
+  assert.match(src, /status\.push\(\['FROZEN '/);
+  assert.match(src, /status\.push\(\['PHASE ×'/);
+  assert.match(src, /status\.push\(\['HARD'/);
 });

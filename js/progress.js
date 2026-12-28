@@ -49,8 +49,14 @@
     if (Number.isSafeInteger(v.undoStock) && v.undoStock >= 0) b.undoStock = Math.min(MAX_UNDO_STOCK, v.undoStock);
     if (Array.isArray(v.loadout)) {
       const seen = [];
-      v.loadout.forEach(function (id) { if (SKILLS.some(function (s) { return s.id === id; }) && seen.indexOf(id) < 0 && seen.length < MAX_EQUIPPED) seen.push(id); });
-      if (seen.length) b.loadout = seen;
+      let hadValid = false;
+      v.loadout.forEach(function (id) {
+        if (SKILLS.some(function (s) { return s.id === id; })) {
+          hadValid = true;
+          if (seen.indexOf(id) < 0 && seen.length < MAX_EQUIPPED) seen.push(id);
+        }
+      });
+      if (v.loadout.length === 0 || hadValid) b.loadout = seen;
     }
     b.hard = v.hard === true;
     return b;

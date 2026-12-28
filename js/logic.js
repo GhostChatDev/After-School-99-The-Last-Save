@@ -124,10 +124,10 @@
     const n = Object.assign({}, s, { events: [], moves: s.moves + 1 });
     const die = function (cause) { n.status = 'dead'; n.cause = cause; n.events.push('die'); return n; };
     const c = cell(L, nx, ny);
-    // Phase skill: an armed phase lets Pip pass through ONE wall (the charge is spent on use).
-    // Only a wall INSIDE the board can be phased: the outer border stays solid, so Pip can never leave the map.
-    const inBoard = nx >= 0 && ny >= 0 && nx < L.w && ny < L.h;
-    if (c === '#' && (s.phase || 0) > 0 && inBoard) { n.phase = s.phase - 1; n.events.push('phase'); }
+    // Phase skill: an armed phase lets Pip pass through ONE interior wall (the charge is spent on use).
+    // The outer border stays solid, so Pip can never step onto the frame or leave the map.
+    const inner = nx > 0 && ny > 0 && nx < L.w - 1 && ny < L.h - 1;
+    if (c === '#' && (s.phase || 0) > 0 && inner) { n.phase = s.phase - 1; n.events.push('phase'); }
     else if (c === '#') return die('wall');
     if (c === 'x') return die('spike');
     if (c === 'D' && !s.hasKey) return die('door');
