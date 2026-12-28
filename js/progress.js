@@ -90,17 +90,19 @@
     c.gifted = true;
     return { ok: true, p: c, bytes: WELCOME_BYTES, skipPasses: WELCOME_SKIP_PASSES, undo: WELCOME_UNDO };
   }
-  // Spend one pass for a named reward. The claim ID is saved before the reward callback
-  // runs, so the same reward cannot be granted twice, even if that callback saves and reloads.
-  function useSkipPass(p, rewardId, grant) {
+  // Spend one pass for reward = { id, grant }. The claim ID is saved before the reward
+  // callback runs, so the same reward cannot be granted twice, even after a reload.
+  function useSkipPass(p, reward) {
     const c = clean(p);
-    if (typeof rewardId !== 'string' || rewardId.length === 0) return { ok: false, reason: 'A reward ID is required', p: c };
+    const rewardId = reward && typeof reward.id === 'string' ? reward.id : '';
+    if (!rewardId || typeof reward.grant !== 'function') return { ok: false, reason: 'A reward ID and grant are required', p: c };
     if (c.skipClaims[rewardId]) return { ok: false, reason: 'Skip reward already claimed', p: c };
     if (c.skipPasses < 1) return { ok: false, reason: 'No Skip Passes left', p: c };
     c.skipPasses -= 1;
     c.skipClaims[rewardId] = true;
-    let rewarded = c;
-    if (typeof grant === 'function') rewarded = clean(grant(c));
+    const granted = reward.grant(c);
+    if (!granted || typeof granted !== 'object') return { ok: false, reason: 'Reward grant must return progress', p: clean(p) };
+    const rewarded = clean(granted);
     // A callback must not be able to restore the spent pass or clear this claim.
     rewarded.skipPasses = c.skipPasses;
     rewarded.skipClaims = Object.assign({}, rewarded.skipClaims, c.skipClaims);
