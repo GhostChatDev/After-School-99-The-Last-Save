@@ -66,6 +66,18 @@
       onCancel: function (msg) { toast(msg || 'Sponsor break skipped: no reward.'); if (onAbort) onAbort(); }
     });
   }
+  // A Skip Pass grants the same reward without an ad or a daily ad slot.
+  // rewardId must be unique per claim; grant receives the latest bank and returns it.
+  function skipButton(rewardId, label, grant, refresh) {
+    if (!PROG || !bank || bank.skipPasses < 1) return null;
+    return ['SKIP ×' + bank.skipPasses + (label ? ' · ' + label : ''), function () {
+      const r = PROG.useSkipPass(bank, { id: rewardId, grant: grant });
+      if (!r.ok) { toast(r.reason); if (refresh) refresh(); return; }
+      bank = r.p; storeBank(); syncSkins(); sfx('buy');
+      toast('Skip Pass used: reward claimed instantly.');
+      if (refresh) refresh();
+    }];
+  }
   // Sip's skins (js/skins.js): Body and Trail, unlocked with Bytes, player level or achievements.
   const SKN = window.Skins || null;
   let skins = SKN ? SKN.load(safeStorage()) : null;
@@ -112,6 +124,7 @@
 
   /* ---------- game state ---------- */
   let L = null, state = null, prev = null, missionIndex = 0;
+  let attemptSerial = 0, clearSerial = 0;
   let hist = []; // states BEFORE each move, oldest first: chained Undo (one charge per step back)
   const HIST_MAX = 64;
   let mode = 'boot'; // boot | title | story | intro | play | over | clear | ending | menu
@@ -516,7 +529,19 @@
   function story() {
     mode = 'story';
     save.seenOpening = true; store();
-    panel('NOV 23, 1999', M.opening, [['BEGIN', function () { title(); }], ['SKIP', title]], { type: true, wide: true });
+    const afterStory = function () { if (PROG && bank && !bank.gifted) welcomeGift(); else title(); };
+    panel('NOV 23, 1999', M.opening, [['BEGIN', afterStory], ['SKIP', afterStory]], { type: true, wide: true });
+  }
+  function welcomeGift() {
+    mode = 'story';
+    panel('WELCOME TO THE COMPUTER CLUB', [
+      '◆ 100 Bytes', 'SKIP ×5 passes', 'UNDO +3 stock',
+      'One gift for this save. Claim it and play.'
+    ], [['CLAIM & PLAY', function () {
+      const gift = PROG.welcomeGift(bank);
+      if (gift.ok) { bank = gift.p; storeBank(); syncSkins(); sfx('buy'); }
+      title();
+    }]]);
   }
   // Story 2: its one screen of story (BEGIN or SKIP), then its mission list.
   // The console and theme follow the story: FC-99 family computer (1999) or FC-04 POCKET handheld (2004).
@@ -663,6 +688,7 @@
     state = LOGIC.newGame(L, { hard: !!(bank && bank.hard) }); prev = null; hist = [];
     undos = UNDO_CHARGES; powerLabel(); shields = 0;
     continuedThisAttempt = false; doubleClaimedThisClear = false;
+    attemptSerial += 1; clearSerial += 1;
     // Upgrades: a higher Undo level gives more charges, Antivirus blocks hits. Equipped skills only.
     if (bank) {
       undos = PROG.undoCharges(bank);
@@ -745,6 +771,10 @@
           applyContinueSuccess('Continued! +1 Antivirus shield (' + slot.left + ' ad spots left today)');
         }, renderOverPanel);
       }]);
+      const skip = skipButton('continue:' + missionIndex + ':' + attemptSerial, '+1 SHIELD', function (current) { return current; }, function () {
+        applyContinueSuccess('Continued with a Skip Pass! +1 Antivirus shield.');
+      });
+      if (skip) btns.push(skip);
     }
     if (opts.bytes) {
       btns.push(['CONTINUE (◆ ' + PROG.CONTINUE_COST + ')', function () {
@@ -806,8 +836,8 @@
     if (trigger) lines.push('Act finished! You earned a roll of the Three Dice of Fortune.');
     function showClearPanel() {
       const btns = [first1];
-      if (PROG && bank && got > 0 && !doubleClaimedThisClear && PROG.adsLeft(bank) > 0) {
-        btns.push(['2× BYTES (+◆ ' + got + ' · AD)', function () {
+      if (PROG && bank && got > 0 && !doubleClaimedThisClear) {
+        if (PROG.adsLeft(bank) > 0) btns.push(['2× BYTES (+◆ ' + got + ' · AD)', function () {
           runRewardedAd('double', function () {
             const c = PROG.claimDoubleBytes(bank, got, doubleClaimedThisClear);
             if (!c.ok) { toast(c.reason); showClearPanel(); return; }
@@ -823,6 +853,15 @@
             showClearPanel();
           }, showClearPanel);
         }]);
+        const skip = skipButton('double:' + missionIndex + ':' + clearSerial, '+◆ ' + got, function (current) {
+          return PROG.addBytes(current, got);
+        }, function () {
+          doubleClaimedThisClear = true;
+          const goal2 = PROG.nextGoal(bank);
+          if (byteLineIdx >= 0) lines[byteLineIdx] = '◆ +' + (got * 2) + ' Bytes (2× claimed! · ◆ ' + bank.bytes + ')' + (goal2 ? '  next: ' + goal2.name + ' Lv ' + goal2.level + ' at ◆ ' + goal2.cost : '');
+          showClearPanel();
+        });
+        if (skip) btns.push(skip);
       }
       panel('MISSION CLEAR', lines, btns.concat(!last || trigger ? [['REPLAY', restart], ['MENU', menu]] : []), { extra: card });
     }
@@ -853,8 +892,8 @@
       let n = 0;
       const show = function () {
         const btns = [[goOn[0], goOn[1]], ['UPGRADES', upgrades]];
-        if (!bank.rerolled[trigger] && PROG.adsLeft(bank) > 0) {
-          btns.splice(1, 0, ['BONUS ROLL (AD · KEEP HIGHER)', function () {
+        if (!bank.rerolled[trigger]) {
+          if (PROG.adsLeft(bank) > 0) btns.splice(1, 0, ['BONUS ROLL (AD · KEEP HIGHER)', function () {
             runRewardedAd('reroll', function () {
               const rr = PROG.rerollDiceFor(beforeBank, bank, trigger, floor, currentPrize);
               if (!rr) { toast('Bonus roll unavailable.'); show(); return; }
@@ -866,6 +905,12 @@
               show();
             }, show);
           }]);
+          const skip = skipButton('reroll:' + trigger, 'KEEP HIGHER', function (current) {
+            const rr = PROG.rerollDiceFor(beforeBank, current, trigger, floor, currentPrize, null, true);
+            if (!rr) throw new Error('Bonus roll unavailable');
+            return rr;
+          }, function () { show(); });
+          if (skip) btns.splice(1, 0, skip);
         }
         panel('THREE DICE OF FORTUNE', ['Total ' + currentPrize.total + ': ' + currentPrize.label + '!', lvLine()], btns, { extra: diceRow(currentDice) });
         sfx('last'); flash = 0.35; flashColor = '#ffd76e';

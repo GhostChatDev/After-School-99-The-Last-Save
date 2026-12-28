@@ -305,9 +305,9 @@
     return { ok: true, p: c };
   }
   // Claim 2x Bytes on MISSION CLEAR (once per mission clear attempt, uses 1 daily ad slot).
-  function claimDoubleBytes(p, baseBytes, claimedFlag, day) {
+  function claimDoubleBytes(p, baseBytes, claimedFlag, day, skipAd) {
     if (claimedFlag) return { ok: false, reason: '2x Bytes already claimed for this clear', p: clean(p) };
-    const slot = useAdSlot(p, day);
+    const slot = skipAd ? { ok: true, p: clean(p) } : useAdSlot(p, day);
     if (!slot.ok) return slot;
     const bonus = Math.max(0, baseBytes | 0);
     const next = addBytes(slot.p, bonus);
@@ -323,10 +323,10 @@
     return 0;
   }
   // One optional Bonus Roll per Act trigger: rolls deterministic ad seed and applies any improvement over firstResult.
-  function rerollDiceFor(beforeRollBank, currentBank, trigger, floor, firstPrize, day) {
+  function rerollDiceFor(beforeRollBank, currentBank, trigger, floor, firstPrize, day, skipAd) {
     const cur = clean(currentBank);
     if (!cur.rolled[trigger] || cur.rerolled[trigger]) return null;
-    const slot = useAdSlot(cur, day);
+    const slot = skipAd ? { ok: true, p: cur } : useAdSlot(cur, day);
     if (!slot.ok) return null;
     const dice = roll(seedFor(trigger + '#ad', cur.rolls));
     const pz = prize(dice, floor);
