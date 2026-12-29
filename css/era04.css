@@ -1,0 +1,31 @@
+/* Story 2 (2004): the FC-04 POCKET handheld look. Switched on by body.era-04 (setEra in js/game.js).
+   Glossy silver-blue plastic, a frosted bezel and aqua buttons instead of the 1999 beige family computer. */
+body.era-04{--ink:#f2f7ff;--muted:#b8c8dc;--night:#0d1a2b;--panel:#1a2e48;--purple:#4f7fb8;--gold:#7fd8ff;--line:#3d6a96;background:radial-gradient(circle at 50% 0%,#24476e,#0d1a2b 70%)}
+body.era-04 .room{opacity:.12}
+body.era-04 .poster,body.era-04 .window,body.era-04 .shelf{display:none}
+body.era-04 .masthead{color:#b8c8dc}
+body.era-04 .computer{background:linear-gradient(160deg,#eef3f8,#b9c6d4 45%,#8597ab);border-radius:42px;box-shadow:0 8px 0 #5b6b7e,0 18px 35px #0009,inset 3px 3px #ffffff,inset -4px -4px #7889a0}
+body.era-04 .computer-top{color:#2c3c52}
+/* Both shells: keep the brand and model names inside the rounded corners, each on one line. */
+body .computer-top{padding:0 14px;gap:12px;min-width:0}
+body.era-04 .computer-top{padding:0 22px}
+body .computer-top .brand,body .computer-top .model{white-space:nowrap}
+body.era-04 .model i{color:#1f6fa8}
+body.era-04 .bezel{background:linear-gradient(180deg,#1b2433,#0e141e);border:3px solid #9fb3c9;border-radius:26px;box-shadow:inset 0 2px 10px #000,0 1px #ffffffaa}
+body.era-04 .screen-wrap{border-radius:3%/5%;box-shadow:inset 0 0 18px #000,0 0 14px #7fd8ff33}
+body.era-04 .crt-glass{background:linear-gradient(165deg,#ffffff22,transparent 40%)}
+body.era-04 .computer-bottom{color:#2c3c52}
+body.era-04 .power-light{background:#5be0ff;box-shadow:0 0 8px #5be0ff}
+body.era-04 .panel{background:linear-gradient(180deg,#1f3a5cf2,#0f1f34f5);border-color:#5f93c4;border-radius:18px;box-shadow:inset 0 1px #ffffff55,0 18px 40px #000a}
+body.era-04 .panel h2{color:#7fd8ff}
+body.era-04 .panel-actions button{background:linear-gradient(180deg,#2d5683,#1a3556);border-color:#5f93c4;border-radius:999px;color:#f2f7ff;box-shadow:inset 0 1px #ffffff55}
+body.era-04 .panel-actions button.primary{background:linear-gradient(180deg,#bdf0ff,#55c4f0);border-color:#9fe4ff;color:#06263d}
+body.era-04 .panel-actions button:hover{border-color:#bdf0ff}
+body.era-04 .dpad button,body.era-04 .dpad-center{background:linear-gradient(180deg,#c9d6e4,#8ea2b9);color:#1d3550}
+body.era-04 .dpad button:hover{background:linear-gradient(180deg,#e3ecf5,#a8bad0)}
+body.era-04 .action-button span{background:radial-gradient(circle at 35% 30%,#bdf0ff,#2f9fd6 70%);color:#06263d}
+body.era-04 .action-button small,body.era-04 .start-button{color:#b8c8dc}
+body.era-04 .start-button{border-color:#3d6a96;border-radius:999px}
+body.era-04 .hardware-button{background:linear-gradient(180deg,#e3ecf5,#9fb3c9);border:2px solid #7889a0;border-radius:8px;color:#1d3550}
+body.era-04 .controller-note{color:#b8c8dc}
+@media (prefers-reduced-motion:no-preference){body .computer,body .panel{transition:background .2s cubic-bezier(.23,1,.32,1),border-radius .2s cubic-bezier(.23,1,.32,1)}}
