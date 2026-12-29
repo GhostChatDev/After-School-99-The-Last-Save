@@ -30,14 +30,14 @@
         { "click": "CLAIM & PLAY" },
         { "wait": 500 },
         { "press": "ArrowDown" },
-        { "wait": 200 },
-        { "press": "ArrowRight" },
-        { "wait": 200 },
+        { "wait": 180 },
         { "press": "ArrowDown" },
-        { "wait": 220 },
+        { "wait": 180 },
+        { "press": "ArrowDown" },
+        { "wait": 200 },
         { "press": "b" },
-        { "wait": 40 },
-        { "shot": "Rewind burst moving Pip back 3 moves with tape stripes and logo" }
+        { "wait": 50 },
+        { "shot": "Rewind burst rewinding Pip up 3 squares with tape stripes and logo" }
       ]
     }
   ]
