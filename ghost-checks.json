@@ -3,31 +3,28 @@
     {
       "item": 1,
       "size": "desktop",
-      "for": "CLAIM & PLAY goes straight into mission 1, B with no steps spends no charge, and reload keeps the one-time gift claimed",
+      "for": "CLAIM & PLAY starts mission 1 at once; after reload the welcome gift is still claimed and not offered again",
       "steps": [
         { "click": "START" },
         { "wait": 500 },
         { "click": "BEGIN" },
         { "wait": 600 },
+        { "see": "CLAIM & PLAY" },
         { "click": "CLAIM & PLAY" },
-        { "wait": 500 },
-        { "press": "b" },
-        { "wait": 300 },
+        { "wait": 600 },
         { "press": "p" },
-        { "wait": 300 },
-        { "see": "PAUSED" },
+        { "wait": 200 },
+        { "see": "Rewind ×4" },
         { "reload": true },
-        { "wait": 800 },
-        { "click": "START" },
-        { "wait": 500 },
-        { "see": "UPGRADES" },
-        { "see": "SKILLS" }
+        { "wait": 1000 },
+        { "see": "PRESS START" },
+        { "notSee": "CLAIM WELCOME GIFT" }
       ]
     },
     {
       "item": 2,
       "size": "desktop",
-      "for": "Pressing B twice in a row stops a REWIND burst early without crashing, and the game can still pause afterwards",
+      "for": "Odd input: pressing B with empty move history spends no charge",
       "steps": [
         { "click": "START" },
         { "wait": 500 },
@@ -35,15 +32,55 @@
         { "wait": 600 },
         { "click": "CLAIM & PLAY" },
         { "wait": 500 },
-        { "press": "ArrowDown" },
-        { "wait": 200 },
         { "press": "b" },
-        { "press": "b" },
-        { "wait": 400 },
+        { "wait": 300 },
         { "press": "p" },
         { "wait": 300 },
-        { "see": "PAUSED" },
-        { "shot": "Rewind after double B and pause screen" }
+        { "see": "Rewind ×4" }
+      ]
+    },
+    {
+      "item": 3,
+      "size": "desktop",
+      "for": "One B press rewinds up to 3 moves on the board with tape stripes and logo, spending 1 charge",
+      "steps": [
+        { "click": "START" },
+        { "wait": 500 },
+        { "click": "BEGIN" },
+        { "wait": 600 },
+        { "click": "CLAIM & PLAY" },
+        { "wait": 400 },
+        { "press": "ArrowDown" },
+        { "press": "ArrowDown" },
+        { "press": "ArrowDown" },
+        { "wait": 150 },
+        { "press": "b" },
+        { "wait": 40 },
+        { "shot": "Rewind burst rewinding Pip up 3 squares with tape stripes and logo" },
+        { "press": "p" },
+        { "see": "Rewind ×3" }
+      ]
+    },
+    {
+      "item": 4,
+      "size": "desktop",
+      "for": "A second press of B stops an active rewind burst, spending only 1 charge",
+      "steps": [
+        { "click": "START" },
+        { "wait": 500 },
+        { "click": "BEGIN" },
+        { "wait": 600 },
+        { "click": "CLAIM & PLAY" },
+        { "wait": 400 },
+        { "press": "ArrowDown" },
+        { "press": "ArrowDown" },
+        { "wait": 150 },
+        { "press": "b" },
+        { "press": "b" },
+        { "wait": 350 },
+        { "press": "p" },
+        { "wait": 200 },
+        { "see": "Rewind ×3" }
       ]
     }
   ]
