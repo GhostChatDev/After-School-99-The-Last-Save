@@ -37,7 +37,10 @@
         { "wait": 200 },
         { "press": "b" },
         { "wait": 50 },
-        { "shot": "Rewind burst rewinding Pip up 3 squares with tape stripes and logo" }
+        { "shot": "Rewind burst rewinding Pip up 3 squares with tape stripes and logo" },
+        { "press": "p" },
+        { "wait": 250 },
+        { "see": "Rewind ×3" }
       ]
     }
   ]
