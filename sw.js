@@ -1,4 +1,4 @@
-const CACHE = 'after-school-99-last-save-v15-continue-ads';
+const CACHE = 'after-school-99-last-save-v15-rewind';
 const FILES = ['./', './index.html', './style.css', './css/game.css', './css/desktop.css', './css/era04.css', './css/controls.css', './manifest.webmanifest', './icon.svg', './js/logic.js', './js/missions.js', './js/missions2.js', './js/audio.js', './js/shop.js', './js/progress.js', './js/skins.js', './js/ads.js', './js/desktop.js', './js/desktop-ui.js', './js/game.js'];
 self.addEventListener('install', event => {
   self.skipWaiting();

@@ -232,11 +232,11 @@
     if (total <= 5) pz = { kind: 'none', label: 'Nothing this time' };
     else if (total <= 8) pz = { kind: 'bytes', bytes: 50, label: '+50 Bytes' };
     else if (total <= 12) pz = { kind: 'bytes', bytes: 150, label: '+150 Bytes' };
-    else if (total <= 15) pz = { kind: 'level', levels: 1, undo: UNDO_PACK, label: '+1 level to a power and +' + UNDO_PACK + ' Undo' };
-    else if (total <= 17) pz = { kind: 'level', levels: 2, undo: UNDO_PACK, label: '+2 levels to a power and +' + UNDO_PACK + ' Undo' };
-    else pz = { kind: 'all', levels: 1, bytes: 300, undo: UNDO_PACK * 2, label: 'Every power +1 level, +300 Bytes and +' + (UNDO_PACK * 2) + ' Undo' };
+    else if (total <= 15) pz = { kind: 'level', levels: 1, undo: UNDO_PACK, label: '+1 level to a power and +' + UNDO_PACK + ' Rewind' };
+    else if (total <= 17) pz = { kind: 'level', levels: 2, undo: UNDO_PACK, label: '+2 levels to a power and +' + UNDO_PACK + ' Rewind' };
+    else pz = { kind: 'all', levels: 1, bytes: 300, undo: UNDO_PACK * 2, label: 'Every power +1 level, +300 Bytes and +' + (UNDO_PACK * 2) + ' Rewind' };
     if (floor === 'all' && (pz.kind === 'none' || pz.kind === 'bytes' || pz.kind === 'level')) {
-      pz = { kind: 'all', levels: 1, bytes: pz.bytes || 0, undo: UNDO_PACK, label: 'Every power +1 level, +' + UNDO_PACK + ' Undo' + (pz.bytes ? ' and +' + pz.bytes + ' Bytes' : '') };
+      pz = { kind: 'all', levels: 1, bytes: pz.bytes || 0, undo: UNDO_PACK, label: 'Every power +1 level, +' + UNDO_PACK + ' Rewind' + (pz.bytes ? ' and +' + pz.bytes + ' Bytes' : '') };
     }
     if (triple && pz.kind !== 'none') {
       pz = Object.assign({}, pz, { levels: (pz.levels || 0) * 2, bytes: (pz.bytes || 0) * 2, undo: (pz.undo || 0) * 2, label: 'TRIPLE! ' + pz.label + ', doubled' });

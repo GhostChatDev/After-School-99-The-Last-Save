@@ -50,7 +50,7 @@ test('Logic.rewindPlan stops before fewer than 3 moves when history is short, an
 test('Logic.rewindPlan stops one step before an enemy that blocks the return square', () => {
   const L = Logic.parse({
     id: 't', title: 'T', intro: '', par: 10,
-    map: ['##########', '#@..f...##', '#........#', '#...G....#', '##########']
+    map: ['###########', '#P....f.E##', '#.........#', '#....G....#', '###########']
   });
   let s = Logic.newGame(L), hist = [];
   for (let i = 0; i < 4; i++) { hist.push(s); s = Logic.step(s, 'right'); }
@@ -59,7 +59,8 @@ test('Logic.rewindPlan stops one step before an enemy that blocks the return squ
   const blockPos = hist[1].body[0];
   const blockedNow = Object.assign({}, s, { bugs: [{ x: blockPos[0], y: blockPos[1], kind: 'glitch' }] });
   const steps = Logic.rewindPlan(hist, blockedNow, 3);
-  assert.equal(steps.length, 1, 'steps back once, then stops one step before the enemy');
+  assert.equal(steps.length, 2, 'rewinds to just after the enemy square, stopping one step before the enemy');
+  assert.deepEqual(steps[steps.length - 1].state.body, hist[2].body, 'lands on hist[2] and never on the blocked hist[1] square');
   // If the very first return square has an enemy, no step is possible at all.
   const firstBlock = Object.assign({}, s, { bugs: [{ x: hist[3].body[0][0], y: hist[3].body[0][1], kind: 'glitch' }] });
   assert.deepEqual(Logic.rewindPlan(hist, firstBlock, 3), []);
@@ -111,7 +112,9 @@ test('old saves keep their Rewind stock through load and save', () => {
 test('wiring: CLAIM & PLAY starts mission 1 at once, B runs 90 ms REWIND with tape visuals and sound, labels say Rewind', () => {
   const game = read('js/game.js'), audio = read('js/audio.js'), prog = read('js/progress.js');
   const giftFn = game.slice(game.indexOf('function welcomeGift()'), game.indexOf('// Story 2:'));
-  assert.ok(giftFn.includes('intro(0)'), 'CLAIM & PLAY starts mission 1 directly');
+  assert.ok(giftFn.includes('startStory1Mission1()'), 'CLAIM & PLAY starts mission 1 directly');
+  const starter = game.slice(game.indexOf('function startStory1Mission1()'), game.indexOf('function story()'));
+  assert.ok(starter.includes('intro(0); play()'), 'startStory1Mission1 goes straight into mission 1 play');
   assert.ok(!/\btitle\(\);[\s\S]*\}\]\)/.test(giftFn.slice(giftFn.indexOf('CLAIM & PLAY'))), 'CLAIM & PLAY does not go to title menu');
   assert.ok(game.includes('REW_MS = 90'), 'rewind steps are timed at 90 ms');
   assert.ok(game.includes('PROG.rewindStart') && game.includes('PROG.rewindTick'), 'game uses tested rewind state rules');
