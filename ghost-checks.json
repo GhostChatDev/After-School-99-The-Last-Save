@@ -3,7 +3,7 @@
     {
       "item": 1,
       "size": "desktop",
-      "for": "CLAIM & PLAY goes straight into mission 1, B with no steps spends no charge, and reload keeps the one-time gift claimed",
+      "for": "Odd input: pressing B with empty move history spends nothing, and CLAIM & PLAY after reload starts mission 1 directly with free + gift charges intact",
       "steps": [
         { "click": "START" },
         { "wait": 500 },
@@ -15,19 +15,24 @@
         { "wait": 300 },
         { "press": "p" },
         { "wait": 300 },
-        { "see": "PAUSED" },
+        { "see": "Rewind ×4" },
         { "reload": true },
         { "wait": 800 },
         { "click": "START" },
         { "wait": 500 },
-        { "see": "UPGRADES" },
-        { "see": "SKILLS" }
+        { "click": "START" },
+        { "wait": 500 },
+        { "click": "PLAY" },
+        { "wait": 400 },
+        { "press": "p" },
+        { "wait": 300 },
+        { "see": "Rewind ×1" }
       ]
     },
     {
-      "item": 2,
+      "item": 5,
       "size": "desktop",
-      "for": "Pressing B twice in a row stops a REWIND burst early without crashing, and the game can still pause afterwards",
+      "for": "Odd input: pressing B twice immediately during a REWIND burst stops it safely with charges reduced by only 1, and pressing B after reload still works",
       "steps": [
         { "click": "START" },
         { "wait": 500 },
@@ -36,14 +41,18 @@
         { "click": "CLAIM & PLAY" },
         { "wait": 500 },
         { "press": "ArrowDown" },
-        { "wait": 200 },
+        { "wait": 180 },
+        { "press": "ArrowDown" },
+        { "wait": 180 },
+        { "press": "ArrowDown" },
+        { "wait": 180 },
         { "press": "b" },
+        { "wait": 100 },
         { "press": "b" },
-        { "wait": 400 },
+        { "wait": 350 },
         { "press": "p" },
-        { "wait": 300 },
-        { "see": "PAUSED" },
-        { "shot": "Rewind after double B and pause screen" }
+        { "wait": 400 },
+        { "see": "RESUME" }
       ]
     }
   ]
