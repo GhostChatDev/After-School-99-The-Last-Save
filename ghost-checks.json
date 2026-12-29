@@ -21,7 +21,7 @@
     {
       "item": 5,
       "size": "desktop",
-      "for": "One B press rewinds up to 3 moves at once on the board (shot during burst) and stops cleanly with charges spent only once",
+      "for": "One B press rewinds up to 3 moves on the board with tape stripes and logo, spending exactly 1 charge",
       "steps": [
         { "click": "START" },
         { "wait": 500 },
