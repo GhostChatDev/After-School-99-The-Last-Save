@@ -25,7 +25,7 @@
   const SKILL_USES = 3;
   const MAX_EQUIPPED = 3;
   const SKILLS = [
-    { id: 'undo', name: 'Undo', kind: 'active', what: 'B: rewind Pip one step. Enemies keep their moves.' },
+    { id: 'undo', name: 'Rewind', kind: 'active', what: 'B: rewind Pip up to 3 moves in a burst. B again stops it. Enemies keep their moves.' },
     { id: 'shield', name: 'Antivirus', kind: 'passive', what: 'Blocks fatal hits automatically (level 2+).' },
     { id: 'boost', name: 'Byte Boost', kind: 'passive', what: '+25% Bytes per level above 1.' },
     { id: 'freeze', name: 'Deep Freeze', kind: 'active', what: 'Freeze every enemy for your next 3 steps.' },
@@ -35,7 +35,7 @@
   // Bytes to reach level 2, 3, 4 and 5 (level 1 is free). Tuned so the first upgrade comes after 1-2 missions.
   const PRICES = [60, 150, 350, 700];
   const POWERS = [
-    { id: 'undo', name: 'Undo', what: function (lv) { return lv + ' free Undo per mission + your bought stock'; } },
+    { id: 'undo', name: 'Rewind', what: function (lv) { return lv + ' free Rewind charge' + (lv > 1 ? 's' : '') + ' per mission + your bought stock'; } },
     { id: 'shield', name: 'Antivirus', what: function (lv) { return lv <= 1 ? 'Locked: level 2 blocks 1 hit per mission' : (lv - 1) + ' hit(s) blocked per mission'; } },
     { id: 'boost', name: 'Byte Boost', what: function (lv) { return '+' + (lv - 1) * 25 + '% Bytes per mission'; } },
     { id: 'freeze', name: 'Deep Freeze', what: function (lv) { return 'Freeze all enemies for ' + (2 + lv) + ' steps (3 uses per mission)'; } },
@@ -145,7 +145,22 @@
     c.loadout.push(id);
     return { ok: true, p: c, on: true };
   }
-  // Buy a pack of Undo charges with Bytes; they wait in the bank for the next mission.
+  // Pure REWIND burst state machine: rew = { active, left }.
+  // rewindStart toggles a burst (B while running stops it); returns whether to run a step now and spend 1 charge.
+  function rewindStart(rew, canStep) {
+    if (rew && rew.active) return { run: false, charge: false, done: false, rew: { active: false, left: 0 } };
+    if (!canStep) return { run: false, charge: false, done: false, rew: { active: false, left: 0 } };
+    return { run: true, charge: true, done: false, rew: { active: true, left: 2 } };
+  }
+  // One timed REWIND tick (~90 ms apart). canStep=false stops cleanly without spending anything extra.
+  function rewindTick(rew, canStep) {
+    if (!rew || !rew.active) return { run: false, charge: false, done: true, rew: { active: false, left: 0 } };
+    if (!canStep) return { run: false, charge: false, done: true, rew: { active: false, left: 0 } };
+    const left = Math.max(0, (rew.left || 0) - 1);
+    return { run: true, charge: false, done: left === 0, rew: { active: left > 0, left: left } };
+  }
+
+  // Buy a pack of Rewind charges with Bytes; they wait in the bank for the next mission.
   function buyUndoPack(p) {
     const c = clean(p);
     if (c.bytes < UNDO_PACK_COST) return { ok: false, reason: 'Need ' + (UNDO_PACK_COST - c.bytes) + ' more Bytes', p: c };
@@ -356,7 +371,7 @@
     SKILLS: SKILLS, SKILL_USES: SKILL_USES, MAX_EQUIPPED: MAX_EQUIPPED, UNDO_PACK: UNDO_PACK, UNDO_PACK_COST: UNDO_PACK_COST, MAX_UNDO_STOCK: MAX_UNDO_STOCK, DEFAULT_LOADOUT: DEFAULT_LOADOUT,
     WELCOME_BYTES: WELCOME_BYTES, WELCOME_SKIP_PASSES: WELCOME_SKIP_PASSES, WELCOME_UNDO: WELCOME_UNDO, MAX_SKIP_PASSES: MAX_SKIP_PASSES, STARTER_QUESTS: STARTER_QUESTS,
     welcomeGift: welcomeGift, useSkipPass: useSkipPass, streakBonus: streakBonus, completeStarterQuest: completeStarterQuest,
-    has: has, skill: skill, toggleSkill: toggleSkill, buyUndoPack: buyUndoPack, buyUndoPackAd: buyUndoPackAd, undoStockFull: undoStockFull,
+    has: has, skill: skill, toggleSkill: toggleSkill, rewindStart: rewindStart, rewindTick: rewindTick, buyUndoPack: buyUndoPack, buyUndoPackAd: buyUndoPackAd, undoStockFull: undoStockFull,
     blank: blank, clean: clean, load: load, save: save,
     undoCharges: undoCharges, shieldCharges: shieldCharges, price: price, upgrade: upgrade, missionBytes: missionBytes, addBytes: addBytes,
     nextGoal: nextGoal, roll: roll, seedFor: seedFor, prize: prize, applyPrize: applyPrize, rollFor: rollFor, odds: odds, lowestPower: lowestPower,

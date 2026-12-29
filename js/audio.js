@@ -116,6 +116,10 @@
         case 'move': note(72, now, 0.03, 0.05, 'square'); break;
         case 'select': note(76, now, 0.05, 0.08, 'square'); note(84, now + 0.05, 0.08, 0.08, 'square'); break;
         case 'back': note(72, now, 0.05, 0.06, 'square'); note(65, now + 0.05, 0.08, 0.06, 'square'); break;
+        case 'rewind': // cassette tape spun backwards: warbling down-sweep plus head static
+          note(76, now, 0.09, 0.07, 'sawtooth', 57); note(68, now + 0.045, 0.07, 0.06, 'square', 50);
+          hiss(now, 0.07, 0.11, true);
+          break;
         case 'type': hiss(now, 0.03, 0.02, true); break;
         case 'boot': // a PC speaker beep, then the hard drive spinning up
           note(83, now, 0.18, 0.08, 'square');
