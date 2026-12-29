@@ -147,14 +147,16 @@
   }
   // Pure REWIND burst state machine: rew = { active, left }.
   // rewindStart toggles a burst (B while running stops it); returns whether to run a step now and spend 1 charge.
-  function rewindStart(rew, canStep) {
+  function rewindStart(rew, canStep, totalSteps) {
     if (rew && rew.active) return { run: false, charge: false, done: false, rew: { active: false, left: 0 } };
     if (!canStep) return { run: false, charge: false, done: false, rew: { active: false, left: 0 } };
-    return { run: true, charge: true, done: false, rew: { active: true, left: 2 } };
+    const n = Math.max(1, Math.min(3, totalSteps || 3));
+    return { run: true, charge: true, done: false, rew: { active: true, left: n - 1 } };
   }
   // One timed REWIND tick (~90 ms apart). canStep=false stops cleanly without spending anything extra.
   function rewindTick(rew, canStep) {
     if (!rew || !rew.active) return { run: false, charge: false, done: true, rew: { active: false, left: 0 } };
+    if ((rew.left || 0) <= 0) return { run: false, charge: false, done: true, rew: { active: false, left: 0 } };
     if (!canStep) return { run: false, charge: false, done: true, rew: { active: false, left: 0 } };
     const left = Math.max(0, (rew.left || 0) - 1);
     return { run: true, charge: false, done: left === 0, rew: { active: left > 0, left: left } };
@@ -164,14 +166,14 @@
   function buyUndoPack(p) {
     const c = clean(p);
     if (c.bytes < UNDO_PACK_COST) return { ok: false, reason: 'Need ' + (UNDO_PACK_COST - c.bytes) + ' more Bytes', p: c };
-    if (c.undoStock + UNDO_PACK > MAX_UNDO_STOCK) return { ok: false, reason: 'Undo stock is full (' + MAX_UNDO_STOCK + ')', p: c };
+    if (c.undoStock + UNDO_PACK > MAX_UNDO_STOCK) return { ok: false, reason: 'Rewind stock is full (' + MAX_UNDO_STOCK + ')', p: c };
     c.bytes -= UNDO_PACK_COST; c.undoStock += UNDO_PACK;
     return { ok: true, p: c };
   }
   // Same pack after a rewarded ad (one daily ad slot).
   function buyUndoPackAd(p, day, skipAd) {
     const c = clean(p);
-    if (c.undoStock + UNDO_PACK > MAX_UNDO_STOCK) return { ok: false, reason: 'Undo stock is full (' + MAX_UNDO_STOCK + ')', p: c };
+    if (c.undoStock + UNDO_PACK > MAX_UNDO_STOCK) return { ok: false, reason: 'Rewind stock is full (' + MAX_UNDO_STOCK + ')', p: c };
     const slot = skipAd ? { ok: true, p: c, left: adsLeft(c, day) } : useAdSlot(c, day);
     if (!slot.ok) return slot;
     const n = slot.p; n.undoStock += UNDO_PACK;

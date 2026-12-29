@@ -155,7 +155,7 @@
   let undos = UNDO_CHARGES;
   let rew = { active: false, left: 0 }, rewTimer = 0, rewLabelUntil = 0;
   function drawRewindOverlay(t, tailOnly) {
-    if (!tailOnly && !reduceMotion) {
+    if (!reduceMotion) {
       const shift = Math.floor(t / 45) * 37;
       g.fillStyle = 'rgba(255,255,255,0.42)';
       for (let i = 0; i < 5; i++) {
@@ -1205,11 +1205,17 @@
   }
   function tickRewind() {
     if (!rew.active || mode !== 'play') { stopRewind(); powerLabel(); return; }
-    if (!rewindStep(true)) { stopRewind(); powerLabel(); toast('REW stopped before an enemy'); return; }
+    if ((rew.left || 0) <= 0) { stopRewind(); powerLabel(); return; } // burst finished cleanly (music stops here)
+    if (!rewindStep(true)) {
+      const ranOut = hist.length === 0;
+      stopRewind(); powerLabel();
+      toast(ranOut ? 'REW finished · start of run' : 'REW stopped before an enemy');
+      return;
+    }
     rew = PROG ? PROG.rewindTick(rew, true).rew : { active: false, left: 0 };
     powerLabel();
-    if (rew.active) rewTimer = setTimeout(tickRewind, REW_MS);
-    else rewTimer = 0;
+    if (rew.active && (rew.left || 0) > 0) rewTimer = setTimeout(tickRewind, REW_MS);
+    else { rewTimer = 0; stopRewind(); powerLabel(); }
   }
   // B / U / Z / Backspace: during play REWIND bursts up to 3 moves for 1 charge (B again stops); in menus B goes back.
   function usePower() {
@@ -1218,20 +1224,20 @@
     if (!skillOn('undo')) { toast('Rewind is not equipped: change skills before a mission'); return; }
     if (undos < 1) { toast('No Rewind left: buy more in UPGRADES (Bytes or an ad)'); return; }
     const plan = LOGIC.rewindPlan(hist, state, 3);
-    if (!plan.length) { toast('Nothing to Rewind: take a step first'); return; }
+    if (!hist.length) { toast('Nothing to Rewind: take a step first'); return; }
+    if (!plan.length) { toast('An enemy stands where Pip would return: move first'); return; }
     rewLabelUntil = performance.now() + 500;
     if (!rewindStep()) { toast('An enemy stands where Pip would return: move first'); return; }
     // 1 charge covers the whole burst of up to 3 moves. Spend free charges first, then bought stock.
     undos--;
     if (bank && bank.undoStock > 0 && undos < bank.undoStock) { bank.undoStock = undos; storeBank(); }
-    rew = PROG ? PROG.rewindStart({ active: false, left: 0 }, plan.length > 1).rew : { active: false, left: 0 };
-    if (plan.length < 2) rew = { active: false, left: 0 };
+    rew = PROG ? PROG.rewindStart({ active: false, left: 0 }, true, plan.length).rew : { active: false, left: 0 };
     powerLabel(); flash = 0.14; flashColor = '#ffffff';
     toast('REW ×' + plan.length + ' · ' + undos + ' charge' + (undos === 1 ? '' : 's') + ' left (B to stop)');
-    if (rew.active) {
-      if (audio && audio.startRewindMusic) audio.startRewindMusic();
-      clearTimeout(rewTimer); rewTimer = setTimeout(tickRewind, REW_MS);
-    }
+    // Music and timer run for every burst (including 1-move rewinds) so stripes and sound play cleanly.
+    if (audio && audio.startRewindMusic) audio.startRewindMusic();
+    if (rew.active && (rew.left || 0) > 0) { clearTimeout(rewTimer); rewTimer = setTimeout(tickRewind, REW_MS); }
+    else { clearTimeout(rewTimer); rewTimer = setTimeout(tickRewind, 240); }
   }
   // Freeze and Phase: equipped active skills, 3 uses each per mission.
   function useFreeze() {
