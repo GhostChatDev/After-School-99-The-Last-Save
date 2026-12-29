@@ -163,9 +163,14 @@
         g.fillRect(0, y, W, i % 2 ? 3 : 6);
       }
     }
-    g.save(); g.fillStyle = 'rgba(6,8,12,0.95)'; g.fillRect(W - 250, HUD + 10, 236, 42);
-    g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.strokeRect(W - 250, HUD + 10, 236, 42);
-    text('◀◀ REW', W - 28, HUD + 32, 26, '#ffffff', 'right');
+    g.save(); g.fillStyle = 'rgba(6,8,12,0.95)'; g.fillRect(W - 230, HUD + 10, 216, 42);
+    g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.strokeRect(W - 230, HUD + 10, 216, 42);
+    g.fillStyle = '#ffffff';
+    for (let k = 0; k < 2; k++) {
+      const tx = W - 214 + k * 22;
+      g.beginPath(); g.moveTo(tx + 16, HUD + 20); g.lineTo(tx, HUD + 31); g.lineTo(tx + 16, HUD + 42); g.closePath(); g.fill();
+    }
+    text('REW', W - 28, HUD + 32, 26, '#ffffff', 'right');
     g.restore();
   }
   function stopRewind() {
@@ -1160,8 +1165,12 @@
   function powerLabel() {
     const b = document.getElementById('powerButton'), l = document.getElementById('powerLabel');
     if (l) {
-      if (mode === 'play') l.textContent = rew.active ? '◀◀ REW' : 'REW ×' + undos;
-      else l.textContent = 'BACK ×' + undos;
+      if (mode === 'play') {
+        // Crisp vector triangles: never rely on a font having the ◀ glyph. Label reads '◀◀ REW' to assistive tech.
+        const tri = '<svg viewBox="0 0 36 16" width="20" height="9" aria-hidden="true"><path d="M14 1L2 8l12 7zM30 1L18 8l12 7z" fill="currentColor"/></svg>';
+        if (rew.active) { l.innerHTML = tri + 'REW'; l.setAttribute('aria-label', '◀◀ REW'); }
+        else { l.innerHTML = 'REW ×' + undos; l.setAttribute('aria-label', 'Rewind, ' + undos + ' charges'); }
+      } else { l.textContent = 'BACK ×' + undos; l.removeAttribute('aria-label'); }
     }
     if (b) b.classList.toggle('empty', mode === 'play' && undos < 1);
   }
@@ -1205,7 +1214,7 @@
     rew = PROG ? PROG.rewindStart({ active: false, left: 0 }, plan.length > 1).rew : { active: false, left: 0 };
     if (plan.length < 2) rew = { active: false, left: 0 };
     powerLabel(); flash = 0.14; flashColor = '#ffffff';
-    toast('◀◀ REW ×' + plan.length + ' · ' + undos + ' charge' + (undos === 1 ? '' : 's') + ' left (B to stop)');
+    toast('REW ×' + plan.length + ' · ' + undos + ' charge' + (undos === 1 ? '' : 's') + ' left (B to stop)');
     if (rew.active) { clearTimeout(rewTimer); rewTimer = setTimeout(tickRewind, REW_MS); }
   }
   // Freeze and Phase: equipped active skills, 3 uses each per mission.

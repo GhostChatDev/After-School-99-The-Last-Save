@@ -36,7 +36,7 @@ body.era-04 .sys-button i{background:linear-gradient(180deg,#e3ecf5,#9fb3c9);box
   .sys-buttons{margin-top:44px}
   .sys-button span{display:inline}
 }
-#powerLabel{font-size:11px;letter-spacing:0}
+#powerLabel{font-size:9px;letter-spacing:0;white-space:nowrap;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:3px}
 @media (max-width:360px) and (orientation:portrait){
   .dpad{grid-template:repeat(3,50px)/repeat(3,50px)}
   .action-button span{width:58px;height:58px}
