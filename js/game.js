@@ -20,13 +20,20 @@
     { id: 'ghost', name: 'Screensaver Ghost', glyph: 'o_o', cost: 26 },
     { id: 'crt', name: 'CRT Glow', glyph: '@_@', cost: 36 }
   ];
-  function blankSave() { return { unlocked: 1, stars: 0, face: 'classic', owned: ['classic'], sound: true, crt: false, best: {}, seenOpening: false, done: false, s2: { unlocked: 1, best: {} } }; }
+  function blankSave() { return { unlocked: 1, stars: 0, face: 'classic', owned: ['classic'], sound: true, crt: false, best: {}, seenOpening: false, done: false, welcomePending: false, s2: { unlocked: 1, best: {} } }; }
   function loadSave() {
     const base = blankSave();
+    let hadSave = false, hadProgress = false;
     try {
+      hadProgress = !!localStorage.getItem('afterSchool99.progress.v1');
       const data = JSON.parse(localStorage.getItem(SAVE_KEY) || localStorage.getItem('as99-save-v2') || 'null');
-      if (data && typeof data === 'object') for (const k in base) if (data[k] !== undefined) base[k] = data[k];
+      if (data && typeof data === 'object') {
+        hadSave = true;
+        for (const k in base) if (data[k] !== undefined) base[k] = data[k];
+      }
     } catch (_) { /* a broken save starts fresh */ }
+    // Only a genuinely new player gets the gift; old saves keep their current balance.
+    if (!hadSave && !hadProgress) base.welcomePending = true;
     if (!Array.isArray(base.owned)) base.owned = ['classic'];
     if (base.owned.indexOf('classic') < 0) base.owned.push('classic');
     if (base.owned.indexOf(base.face) < 0) base.face = 'classic';
@@ -45,10 +52,9 @@
   const PROG = window.Progress || null;
   function safeStorage() { try { return window.localStorage; } catch (_) { return { getItem: function () { return null; }, setItem: function () {} }; } }
   const progressStorage = safeStorage();
-  const newProgressSave = !!PROG && !progressStorage.getItem(PROG.KEY);
   let bank = PROG ? PROG.load(progressStorage) : null;
   function storeBank() { if (PROG) PROG.save(progressStorage, bank); }
-  function needsWelcomeGift() { return newProgressSave && !!bank && !bank.gifted; }
+  function needsWelcomeGift() { return save.welcomePending && !!bank && !bank.gifted; }
   function nextSkipClaimId(prefix) { return prefix + ':' + (Object.keys(bank.skipClaims).length + 1); }
   let shields = 0;
   let continuedThisAttempt = false;
@@ -72,7 +78,7 @@
   }
   // A Skip Pass grants the same reward without an ad or a daily ad slot.
   // rewardId must be unique per claim; grant receives the latest bank and returns it.
-  function skipButton(rewardId, label, grant, refresh) {
+  function skipButton(rewardId, label, grant, onSuccess, onFailure) {
     if (!PROG || !bank || bank.skipPasses < 1) return null;
     return ['SKIP ×' + bank.skipPasses + (label ? ' · ' + label : ''), function () {
       let r;
@@ -80,13 +86,13 @@
         r = PROG.useSkipPass(bank, { id: rewardId, grant: grant });
       } catch (_) {
         toast('Reward unavailable: no Skip Pass spent.');
-        if (refresh) refresh();
+        if (onFailure) onFailure();
         return;
       }
-      if (!r.ok) { toast(r.reason); if (refresh) refresh(); return; }
+      if (!r.ok) { toast(r.reason); if (onFailure) onFailure(); return; }
       bank = r.p; storeBank(); syncSkins(); sfx('buy');
       toast('Skip Pass used: reward claimed instantly.');
-      if (refresh) refresh();
+      if (onSuccess) onSuccess();
     }];
   }
   // Sip's skins (js/skins.js): Body and Trail, unlocked with Bytes, player level or achievements.
@@ -550,6 +556,7 @@
     ], [['CLAIM & PLAY', function () {
       const gift = PROG.welcomeGift(bank);
       if (gift.ok) { bank = gift.p; storeBank(); syncSkins(); sfx('buy'); }
+      save.welcomePending = false; store();
       title();
     }]]);
   }
@@ -765,9 +772,10 @@
     play();
   }
   function renderOverPanel() {
-    const opts = PROG && bank ? PROG.canContinue({ prev: prev, continued: continuedThisAttempt }, bank) : { ad: false, bytes: false };
+    const opts = PROG && bank && prev && !continuedThisAttempt ? PROG.canContinue({ prev: prev, continued: continuedThisAttempt }, bank) : { ad: false, bytes: false };
+    const canSkipContinue = !!(PROG && bank && prev && !continuedThisAttempt && bank.skipPasses > 0);
     const lines = [CAUSES[state.cause] || 'Sip lost the signal.', 'The last save remains. Try again?'];
-    if (opts.ad || opts.bytes || bank.skipPasses > 0) {
+    if (opts.ad || opts.bytes || canSkipContinue) {
       const left = PROG.adsLeft(bank);
       lines.push('Continue from 1 step back (+1 Antivirus shield · caps this run at 2★ · ' + left + '/' + PROG.DAILY_AD_CAP + ' ad spots left today).');
     }
@@ -782,7 +790,7 @@
         }, renderOverPanel);
       }]);
     }
-    if (opts.ad || bank.skipPasses > 0) {
+    if (canSkipContinue) {
       const skip = skipButton(nextSkipClaimId('continue'), '+1 SHIELD', function (current) { return current; }, function () {
         applyContinueSuccess('Continued with a Skip Pass! +1 Antivirus shield.');
       });
