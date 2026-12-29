@@ -1342,7 +1342,11 @@
       navigator.serviceWorker.addEventListener('controllerchange', function () {
         if (reloadedForSW) return;
         reloadedForSW = true;
-        window.location.reload();
+        const reloadWhenSafe = function () {
+          if (pausedGame()) { setTimeout(reloadWhenSafe, 2000); return; }
+          window.location.reload();
+        };
+        reloadWhenSafe();
       });
     }
     navigator.serviceWorker.register('sw.js').then(function (r) { r.update(); }).catch(function () {});

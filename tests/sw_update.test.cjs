@@ -12,4 +12,5 @@ test('service worker update reloads an already-controlled page once so it runs t
   assert.ok(swBlock.includes('window.location.reload()'), 'reloads the open page when controller changes');
   assert.ok(swBlock.includes('if (navigator.serviceWorker.controller)'), 'only auto-reloads when the page was already controlled (no reload loop on first visit)');
   assert.ok(swBlock.includes('if (reloadedForSW) return;'), 'reloads at most once');
+  assert.ok(swBlock.includes('if (pausedGame()) { setTimeout(reloadWhenSafe, 2000); return; }'), 'never reloads mid-mission while a game is in progress');
 });
