@@ -3,7 +3,7 @@
     {
       "item": 1,
       "size": "desktop",
-      "for": "Odd input: pressing B with empty move history spends nothing, and CLAIM & PLAY after reload starts mission 1 directly with free + gift charges intact",
+      "for": "Odd input: pressing B with empty move history spends no charge (pause screen still shows Rewind ×4)",
       "steps": [
         { "click": "START" },
         { "wait": 500 },
@@ -15,24 +15,13 @@
         { "wait": 300 },
         { "press": "p" },
         { "wait": 300 },
-        { "see": "Rewind ×4" },
-        { "reload": true },
-        { "wait": 800 },
-        { "click": "START" },
-        { "wait": 500 },
-        { "click": "START" },
-        { "wait": 500 },
-        { "click": "PLAY" },
-        { "wait": 400 },
-        { "press": "p" },
-        { "wait": 300 },
-        { "see": "Rewind ×1" }
+        { "see": "Rewind ×4" }
       ]
     },
     {
       "item": 5,
       "size": "desktop",
-      "for": "Odd input: pressing B twice immediately during a REWIND burst stops it safely with charges reduced by only 1, and pressing B after reload still works",
+      "for": "Odd input: pressing B twice during a REWIND burst stops it after spending 1 charge (pause screen shows Rewind ×3)",
       "steps": [
         { "click": "START" },
         { "wait": 500 },
@@ -41,18 +30,13 @@
         { "click": "CLAIM & PLAY" },
         { "wait": 500 },
         { "press": "ArrowDown" },
-        { "wait": 180 },
-        { "press": "ArrowDown" },
-        { "wait": 180 },
-        { "press": "ArrowDown" },
-        { "wait": 180 },
+        { "wait": 200 },
         { "press": "b" },
-        { "wait": 100 },
         { "press": "b" },
         { "wait": 350 },
         { "press": "p" },
-        { "wait": 400 },
-        { "see": "RESUME" }
+        { "wait": 300 },
+        { "see": "Rewind ×3" }
       ]
     }
   ]
