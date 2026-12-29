@@ -11,11 +11,11 @@ CLAIM & PLAY starts mission 1 immediately after the story; B REWIND rewinds up t
 - Read project rules, retention plan, and current Undo/story/save code
 - Write failing REWIND and CLAIM & PLAY tests first and run them
 - Implement CLAIM & PLAY and REWIND in logic/progress/game plus cache update
-- Run npm test, check_app, and record/review a GIF of REWIND
 
 ## Left
 
-- Commit, pass GitHub checks, and deliver the GIF with results (in progress: its work so far is in this save, not checked yet)
+- Add continuous rewind music and spinning-reel logo (tests first) and refresh GIF (in progress: its work so far is in this save, not checked yet)
+- Commit, pass GitHub checks, and deliver the GIF with results
 
 ## Decisions
 
@@ -27,10 +27,12 @@ CLAIM & PLAY starts mission 1 immediately after the story; B REWIND rewinds up t
 - css/controls.css
 - ghost-scratch/final-gif.cjs
 - ghost-scratch/make-demo-gif.cjs
+- js/audio.js
 - js/game.js
 - js/progress.js
 - package.json
 - retention.test.cjs
 - tests/retention.test.cjs
+- tests/rewind.test.cjs
 
-<!-- Ghost Code wrote: 21b8f8,fee514,3b88cb,2bffb5,26c3ab,671516,dd50fa,3fdb39,507575,888542,0f44ad,6c303c,edb47e,3dc6bf,4ed845,35aa4f,fc6dfb,dde4af,a923dc,cda1c3,9d469e,851772,887546 -->
+<!-- Ghost Code wrote: 21b8f8,fee514,3b88cb,2bffb5,26c3ab,671516,dd50fa,3fdb39,888542,c8e229,88a489,6c303c,edb47e,3dc6bf,4ed845,35aa4f,fc6dfb,dde4af,c463a0,a923dc,cda1c3,9d469e,851772,887546,3c79c8 -->

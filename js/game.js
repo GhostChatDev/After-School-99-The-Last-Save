@@ -155,7 +155,7 @@
   let undos = UNDO_CHARGES;
   let rew = { active: false, left: 0 }, rewTimer = 0, rewLabelUntil = 0;
   function drawRewindOverlay(t, tailOnly) {
-    if (!tailOnly) {
+    if (!tailOnly && !reduceMotion) {
       const shift = Math.floor(t / 45) * 37;
       g.fillStyle = 'rgba(255,255,255,0.42)';
       for (let i = 0; i < 5; i++) {
@@ -163,19 +163,32 @@
         g.fillRect(0, y, W, i % 2 ? 3 : 6);
       }
     }
-    g.save(); g.fillStyle = 'rgba(6,8,12,0.95)'; g.fillRect(W - 230, HUD + 10, 216, 42);
-    g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.strokeRect(W - 230, HUD + 10, 216, 42);
+    // Rewind logo badge: cassette icon with two reels spinning backwards + twin triangles + REW.
+    const bx = W - 296, by = HUD + 10;
+    g.save(); g.fillStyle = 'rgba(6,8,12,0.95)'; g.fillRect(bx, by, 282, 42);
+    g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.strokeRect(bx, by, 282, 42);
+    g.strokeRect(bx + 10, by + 9, 50, 24);
+    const spin = tailOnly ? 0.4 : t / 18;
+    for (let r = 0; r < 2; r++) {
+      const cx = bx + 23 + r * 24, cy = by + 21;
+      g.beginPath(); g.arc(cx, cy, 7, 0, Math.PI * 2); g.stroke();
+      for (let s = 0; s < 3; s++) {
+        const a = spin + s * Math.PI * 2 / 3;
+        g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * 6, cy + Math.sin(a) * 6); g.stroke();
+      }
+    }
     g.fillStyle = '#ffffff';
     for (let k = 0; k < 2; k++) {
-      const tx = W - 214 + k * 22;
-      g.beginPath(); g.moveTo(tx + 16, HUD + 20); g.lineTo(tx, HUD + 31); g.lineTo(tx + 16, HUD + 42); g.closePath(); g.fill();
+      const tx = bx + 74 + k * 22;
+      g.beginPath(); g.moveTo(tx + 16, by + 10); g.lineTo(tx, by + 21); g.lineTo(tx + 16, by + 32); g.closePath(); g.fill();
     }
-    text('REW', W - 28, HUD + 32, 26, '#ffffff', 'right');
+    text('REW', bx + 270, by + 22, 26, '#ffffff', 'right');
     g.restore();
   }
   function stopRewind() {
     if (rew.active) rewLabelUntil = performance.now() + 220;
     rew = { active: false, left: 0 }; clearTimeout(rewTimer); rewTimer = 0;
+    if (audio && audio.stopRewindMusic) audio.stopRewindMusic();
   }
   const par = M.par || []; // the shortest winning route per mission (precomputed in js/missions.js)
 
@@ -1186,13 +1199,13 @@
     if (!back) return false;
     const now = performance.now();
     prev = state; state = back.state; hist = back.hist; stepAt = now; lastMove = now;
-    sfx('rewind');
+    if (arguments[0] !== true) sfx('rewind');
     if (audio) audio.setTension(nearGlitch());
     return true;
   }
   function tickRewind() {
     if (!rew.active || mode !== 'play') { stopRewind(); powerLabel(); return; }
-    if (!rewindStep()) { stopRewind(); powerLabel(); toast('REW stopped before an enemy'); return; }
+    if (!rewindStep(true)) { stopRewind(); powerLabel(); toast('REW stopped before an enemy'); return; }
     rew = PROG ? PROG.rewindTick(rew, true).rew : { active: false, left: 0 };
     powerLabel();
     if (rew.active) rewTimer = setTimeout(tickRewind, REW_MS);
@@ -1215,7 +1228,10 @@
     if (plan.length < 2) rew = { active: false, left: 0 };
     powerLabel(); flash = 0.14; flashColor = '#ffffff';
     toast('REW ×' + plan.length + ' · ' + undos + ' charge' + (undos === 1 ? '' : 's') + ' left (B to stop)');
-    if (rew.active) { clearTimeout(rewTimer); rewTimer = setTimeout(tickRewind, REW_MS); }
+    if (rew.active) {
+      if (audio && audio.startRewindMusic) audio.startRewindMusic();
+      clearTimeout(rewTimer); rewTimer = setTimeout(tickRewind, REW_MS);
+    }
   }
   // Freeze and Phase: equipped active skills, 3 uses each per mission.
   function useFreeze() {
