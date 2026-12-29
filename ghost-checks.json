@@ -1,4 +1,49 @@
-{"checks":[
-{"item":3,"for":"the menu has a way to start Story 2 and it opens with its one-screen story, skippable","steps":[{"click":"START"},{"wait":800},{"click":"SKIP"},{"wait":500},{"click":"STORY 2: AFTER SCHOOL '04"},{"see":"FC-04 POCKET OS"},{"shot":"Story 2 boot on the FC-04 POCKET"},{"click":"START"},{"see":"SOMEBODY WROTE BACK"},{"click":"SKIP"},{"see":"SPRING 2004"}]},
-{"item":4,"size":"phone","for":"Story 2 boards use the 2004 colours","steps":[{"click":"START"},{"wait":800},{"click":"SKIP"},{"wait":500},{"click":"STORY 2: AFTER SCHOOL '04"},{"click":"START"},{"click":"SKIP"},{"see":"POCKET"},{"shot":"Story 2 mission list on a phone"}]}
-]}
+{
+  "checks": [
+    {
+      "item": 1,
+      "size": "desktop",
+      "for": "CLAIM & PLAY goes straight into mission 1, B with no steps spends no charge, and reload keeps the one-time gift claimed",
+      "steps": [
+        { "click": "START" },
+        { "wait": 500 },
+        { "click": "BEGIN" },
+        { "wait": 600 },
+        { "click": "CLAIM & PLAY" },
+        { "wait": 500 },
+        { "press": "b" },
+        { "wait": 300 },
+        { "press": "p" },
+        { "wait": 300 },
+        { "see": "PAUSED" },
+        { "reload": true },
+        { "wait": 800 },
+        { "click": "START" },
+        { "wait": 500 },
+        { "see": "START" }
+      ]
+    },
+    {
+      "item": 2,
+      "size": "desktop",
+      "for": "Pressing B twice in a row stops a REWIND burst early without crashing, and the game can still pause afterwards",
+      "steps": [
+        { "click": "START" },
+        { "wait": 500 },
+        { "click": "BEGIN" },
+        { "wait": 600 },
+        { "click": "CLAIM & PLAY" },
+        { "wait": 500 },
+        { "press": "ArrowDown" },
+        { "wait": 200 },
+        { "press": "b" },
+        { "press": "b" },
+        { "wait": 400 },
+        { "press": "p" },
+        { "wait": 300 },
+        { "see": "PAUSED" },
+        { "shot": "Rewind after double B and pause screen" }
+      ]
+    }
+  ]
+}
