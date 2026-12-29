@@ -24,6 +24,7 @@ CLAIM & PLAY starts mission 1 immediately after the story; B REWIND rewinds up t
 
 ## Files touched
 
+- .gitignore
 - css/controls.css
 - ghost-scratch/final-gif.cjs
 - ghost-scratch/make-demo-gif.cjs
@@ -35,4 +36,4 @@ CLAIM & PLAY starts mission 1 immediately after the story; B REWIND rewinds up t
 - tests/retention.test.cjs
 - tests/rewind.test.cjs
 
-<!-- Ghost Code wrote: 21b8f8,fee514,3b88cb,2bffb5,26c3ab,671516,dd50fa,3fdb39,888542,c8e229,88a489,6c303c,edb47e,3dc6bf,4ed845,35aa4f,fc6dfb,dde4af,c463a0,a923dc,cda1c3,9d469e,851772,887546,3c79c8 -->
+<!-- Ghost Code wrote: 21b8f8,fee514,3b88cb,2bffb5,26c3ab,671516,dd50fa,3fdb39,888542,c8e229,88a489,6c303c,edb47e,3dc6bf,4ed845,0a5a96,35aa4f,fc6dfb,dde4af,c463a0,a923dc,cda1c3,9d469e,851772,887546,3c79c8 -->
