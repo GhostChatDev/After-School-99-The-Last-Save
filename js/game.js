@@ -163,9 +163,9 @@
         g.fillRect(0, y, W, i % 2 ? 3 : 6);
       }
     }
-    g.save(); g.fillStyle = 'rgba(10,12,16,0.85)'; g.fillRect(W - 192, HUD + 10, 180, 38);
-    g.strokeStyle = '#ffffff'; g.lineWidth = 2; g.strokeRect(W - 192, HUD + 10, 180, 38);
-    text('◀◀ REW', W - 20, HUD + 30, 23, '#ffffff', 'right');
+    g.save(); g.fillStyle = 'rgba(6,8,12,0.95)'; g.fillRect(W - 250, HUD + 10, 236, 42);
+    g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.strokeRect(W - 250, HUD + 10, 236, 42);
+    text('◀◀ REW', W - 28, HUD + 32, 26, '#ffffff', 'right');
     g.restore();
   }
   function stopRewind() {
