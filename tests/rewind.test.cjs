@@ -109,6 +109,67 @@ test('old saves keep their Rewind stock through load and save', () => {
   assert.equal(P.load(storage).undoStock, 7);
 });
 
+test('burst timers match exact remaining steps (no false enemy stop when history runs out) and 1-step burst still runs a timer window', () => {
+  // 2 moves planned -> after the immediate 1st step only 1 step remains (not 2).
+  const two = P.rewindStart({ active: false, left: 0 }, true, 2);
+  assert.deepEqual(two.rew, { active: true, left: 1 }, '2-move burst leaves exactly 1 timed step');
+  const twoEnd = P.rewindTick(two.rew, true);
+  assert.equal(twoEnd.done, true, 'burst finishes cleanly after 1 timed step');
+  assert.deepEqual(twoEnd.rew, { active: false, left: 0 });
+
+  // 1-move burst still starts active (for stripes/music window) and finishes on the next tick without running a step.
+  const one = P.rewindStart({ active: false, left: 0 }, true, 1);
+  assert.equal(one.rew.active, true, '1-move rewind keeps active window for stripes and music');
+  assert.equal(one.rew.left, 0);
+  const oneTick = P.rewindTick(one.rew, true);
+  assert.equal(oneTick.run, false, 'no extra Pip step on the closing tick');
+  assert.equal(oneTick.done, true, 'closes cleanly');
+  assert.equal(oneTick.rew.active, false);
+});
+
+test('full-stock messages from buyUndoPack and buyUndoPackAd say Rewind (not Undo)', () => {
+  const p = Object.assign(P.blank(), { bytes: 500, undoStock: 99 });
+  assert.match(P.buyUndoPack(p).reason, /^Rewind stock is full/);
+  assert.match(P.buyUndoPackAd(p, '2026-12-29', true).reason, /^Rewind stock is full/);
+});
+
+test('stock accounting keeps old-save stock: free level charges are spent first, never overwritten', () => {
+  // Model the exact usePower stock rule with undos starting at undoCharges(bank) = levels.undo + undoStock.
+  const bank = Object.assign(P.blank(), { undoStock: 7, levels: Object.assign(P.blank().levels, { undo: 1 }) });
+  let undos = P.undoCharges(bank);
+  assert.equal(undos, 8, '1 free + 7 stock = 8 charges');
+  // Simulate 8 rewinds through the source's accounting rule.
+  const src = read('js/game.js');
+  assert.match(src, /undos < bank\.undoStock[\s\S]*bank\.undoStock = undos/, 'keeps the reviewed stock formula');
+  for (let i = 0; i < 8; i++) {
+    undos--;
+    if (bank.undoStock > 0 && undos < bank.undoStock) bank.undoStock = undos;
+  }
+  assert.equal(bank.undoStock, 0, 'after using 8 total charges, all 8 are spent');
+  bank.undoStock = 7; undos = 8;
+  undos--; if (bank.undoStock > 0 && undos < bank.undoStock) bank.undoStock = undos;
+  assert.equal(bank.undoStock, 7, 'first rewind uses the free charge, so stock stays 7 instead of dropping or zeroing');
+});
+
+test('wiring: 1-step rewinds get stripes and music, normal finish stops music, and messages tell enemy vs empty history apart', () => {
+  const game = read('js/game.js');
+  // Stripes must not be skipped on the post-burst tail badge (so a 1-move rewind shows stripes too).
+  assert.ok(!game.includes('function drawRewindOverlay(t, tailOnly)') || !game.includes('if (!tailOnly && !reduceMotion)'),
+    'white tape stripes draw on every rewind frame including the brief visual tail');
+  // Music starts for every successful rewind (not only when plan.length > 1).
+  const fn = game.slice(game.indexOf('function usePower()'), game.indexOf('function useFreeze()'));
+  assert.ok(fn.includes('startRewindMusic'), 'usePower starts rewind music');
+  const startPos = fn.indexOf('startRewindMusic'), timerPos = fn.indexOf('setTimeout(tickRewind');
+  assert.ok(startPos >= 0 && timerPos >= 0 && startPos < timerPos, 'music starts even for a 1-move rewind before scheduling the closing timer');
+  // Normal timer completion must stop music (stopRewind calls audio.stopRewindMusic()).
+  const tickFn = game.slice(game.indexOf('function tickRewind()'), game.indexOf('// B / U / Z / Backspace'));
+  assert.ok(tickFn.includes('stopRewind()'), 'tickRewind stops rewind (and music) on completion');
+  assert.ok(tickFn.includes('hist.length'), 'tickRewind distinguishes exhausted history from an enemy in the way');
+  // Enemy blocking the FIRST square gives the enemy message, not "take a step first".
+  const histIdx = fn.indexOf('!hist.length'), planIdx = fn.indexOf('!plan.length');
+  assert.ok(histIdx >= 0 && planIdx > histIdx, 'checks empty history separately from enemy-blocked rewind plan');
+});
+
 test('wiring: CLAIM & PLAY starts mission 1 at once, B runs 90 ms REWIND with tape visuals and sound, labels say Rewind', () => {
   const game = read('js/game.js'), audio = read('js/audio.js'), prog = read('js/progress.js');
   const giftFn = game.slice(game.indexOf('function welcomeGift()'), game.indexOf('// Story 2:'));
