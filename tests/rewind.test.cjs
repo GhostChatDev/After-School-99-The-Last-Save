@@ -122,5 +122,7 @@ test('wiring: CLAIM & PLAY starts mission 1 at once, B runs 90 ms REWIND with ta
   assert.ok(game.includes('REW ×'), 'B button label shows REW charges');
   assert.ok(!game.includes("'Undo is not equipped"), 'play toasts no longer say Undo');
   assert.ok(audio.includes("case 'rewind':"), 'code-made tape rewind sound exists in audio.js');
+  assert.ok(audio.includes('startRewindMusic') && audio.includes('stopRewindMusic'), 'continuous rewind music start/stop in audio.js');
+  assert.ok(game.includes('startRewindMusic') && game.includes('stopRewindMusic'), 'game plays rewind music only while rewinding');
   assert.ok(prog.includes("name: 'Rewind'"), 'skill/power name is Rewind');
 });
