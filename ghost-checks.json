@@ -20,7 +20,8 @@
         { "wait": 800 },
         { "click": "START" },
         { "wait": 500 },
-        { "see": "START" }
+        { "see": "UPGRADES" },
+        { "see": "SKILLS" }
       ]
     },
     {
