@@ -1,8 +1,8 @@
-const CACHE = 'after-school-99-last-save-v15-rewind';
+const CACHE = 'after-school-99-last-save-v15-rewind-2';
 const FILES = ['./', './index.html', './style.css', './css/game.css', './css/desktop.css', './css/era04.css', './css/controls.css', './manifest.webmanifest', './icon.svg', './js/logic.js', './js/missions.js', './js/missions2.js', './js/audio.js', './js/shop.js', './js/progress.js', './js/skins.js', './js/ads.js', './js/desktop.js', './js/desktop-ui.js', './js/game.js'];
 self.addEventListener('install', event => {
   self.skipWaiting();
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)));
+  event.waitUntil(caches.open(CACHE).then(cache => Promise.all(FILES.map(u => cache.add(new Request(u, { cache: 'reload' }))))));
 });
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('after-school-99-') && key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim()));
