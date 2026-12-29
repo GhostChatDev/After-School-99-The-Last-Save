@@ -10,12 +10,22 @@
   const UNDO_PACK = 3;
   const UNDO_PACK_COST = 30;
   const MAX_UNDO_STOCK = 99;
+  // Retention step 1: one welcome gift per save, and Skip Passes capped at 9.
+  const WELCOME_BYTES = 100;
+  const WELCOME_SKIP_PASSES = 5;
+  const WELCOME_UNDO = UNDO_PACK;
+  const MAX_SKIP_PASSES = 9;
+  const STARTER_QUESTS = [
+    { id: 'bootUp', name: 'Boot Up', bytes: 50, skipPasses: 1 },
+    { id: 'tinkerer', name: 'Tinkerer', bytes: 30, skipPasses: 0 },
+    { id: 'freshLook', name: 'Fresh Look', bytes: 40, skipPasses: 0 }
+  ];
   // The five skills. Equip up to 3 before a mission; each active skill works 3 times per mission
   // (Undo instead spends its charges: level charges + bought stock, so grinding buys more).
   const SKILL_USES = 3;
   const MAX_EQUIPPED = 3;
   const SKILLS = [
-    { id: 'undo', name: 'Undo', kind: 'active', what: 'B: rewind Pip one step. Enemies keep their moves.' },
+    { id: 'undo', name: 'Rewind', kind: 'active', what: 'B: rewind Pip up to 3 moves in a burst. B again stops it. Enemies keep their moves.' },
     { id: 'shield', name: 'Antivirus', kind: 'passive', what: 'Blocks fatal hits automatically (level 2+).' },
     { id: 'boost', name: 'Byte Boost', kind: 'passive', what: '+25% Bytes per level above 1.' },
     { id: 'freeze', name: 'Deep Freeze', kind: 'active', what: 'Freeze every enemy for your next 3 steps.' },
@@ -25,19 +35,23 @@
   // Bytes to reach level 2, 3, 4 and 5 (level 1 is free). Tuned so the first upgrade comes after 1-2 missions.
   const PRICES = [60, 150, 350, 700];
   const POWERS = [
-    { id: 'undo', name: 'Undo', what: function (lv) { return lv + ' free Undo per mission + your bought stock'; } },
+    { id: 'undo', name: 'Rewind', what: function (lv) { return lv + ' free Rewind charge' + (lv > 1 ? 's' : '') + ' per mission + your bought stock'; } },
     { id: 'shield', name: 'Antivirus', what: function (lv) { return lv <= 1 ? 'Locked: level 2 blocks 1 hit per mission' : (lv - 1) + ' hit(s) blocked per mission'; } },
     { id: 'boost', name: 'Byte Boost', what: function (lv) { return '+' + (lv - 1) * 25 + '% Bytes per mission'; } },
     { id: 'freeze', name: 'Deep Freeze', what: function (lv) { return 'Freeze all enemies for ' + (2 + lv) + ' steps (3 uses per mission)'; } },
     { id: 'phase', name: 'Phase Shift', what: function (lv) { return 'Pass through ' + (lv >= 3 ? '2 walls' : '1 wall') + ' per use (3 uses per mission)'; } }
   ];
-  function blank() { return { bytes: 0, earned: 0, levels: { undo: 1, shield: 1, boost: 1, freeze: 1, phase: 1 }, rolled: {}, rerolled: {}, rolls: 0, adDay: '', adCount: 0, undoStock: 0, loadout: DEFAULT_LOADOUT.slice(), hard: false }; }
+  function blank() { return { bytes: 0, earned: 0, levels: { undo: 1, shield: 1, boost: 1, freeze: 1, phase: 1 }, rolled: {}, rerolled: {}, rolls: 0, adDay: '', adCount: 0, undoStock: 0, loadout: DEFAULT_LOADOUT.slice(), hard: false, skipPasses: 0, gifted: false, skipClaims: {}, quests: { bootUp: false, tinkerer: false, freshLook: false } }; }
   function clean(v) {
     const b = blank();
     if (!v || typeof v !== 'object') return b;
     if (Number.isSafeInteger(v.bytes) && v.bytes >= 0) b.bytes = v.bytes;
     if (Number.isSafeInteger(v.earned) && v.earned >= 0) b.earned = v.earned;
     if (Number.isSafeInteger(v.rolls) && v.rolls >= 0) b.rolls = v.rolls;
+    if (Number.isSafeInteger(v.skipPasses) && v.skipPasses >= 0) b.skipPasses = Math.min(MAX_SKIP_PASSES, v.skipPasses);
+    b.gifted = v.gifted === true;
+    if (v.skipClaims && typeof v.skipClaims === 'object') for (const k in v.skipClaims) if (v.skipClaims[k] === true) b.skipClaims[k] = true;
+    STARTER_QUESTS.forEach(function (q) { b.quests[q.id] = !!(v.quests && v.quests[q.id] === true); });
     POWERS.forEach(function (p) {
       const lv = v.levels && v.levels[p.id];
       if (Number.isSafeInteger(lv)) b.levels[p.id] = Math.max(1, Math.min(MAX_LEVEL, lv));
@@ -64,6 +78,57 @@
   function load(storage) { try { return clean(JSON.parse(storage.getItem(KEY) || 'null')); } catch (_) { return blank(); } }
   function save(storage, p) { try { storage.setItem(KEY, JSON.stringify(clean(p))); } catch (_) { /* private mode: play on */ } }
 
+  /* ---------- Retention step 1: welcome gift, Skip Passes, streaks and starter quests ---------- */
+  // Claim once per save. Calling it again, including after a reload, changes nothing.
+  function welcomeGift(p) {
+    const c = clean(p);
+    if (c.gifted) return { ok: false, reason: 'Welcome gift already claimed', p: c };
+    c.bytes += WELCOME_BYTES;
+    c.earned += WELCOME_BYTES;
+    c.skipPasses = Math.min(MAX_SKIP_PASSES, c.skipPasses + WELCOME_SKIP_PASSES);
+    c.undoStock = Math.min(MAX_UNDO_STOCK, c.undoStock + WELCOME_UNDO);
+    c.gifted = true;
+    return { ok: true, p: c, bytes: WELCOME_BYTES, skipPasses: WELCOME_SKIP_PASSES, undo: WELCOME_UNDO };
+  }
+  // Spend one pass for reward = { id, grant }. The claim ID is saved before the reward
+  // callback runs, so the same reward cannot be granted twice, even after a reload.
+  function useSkipPass(p, reward) {
+    const c = clean(p);
+    const rewardId = reward && typeof reward.id === 'string' ? reward.id : '';
+    if (!rewardId || typeof reward.grant !== 'function') return { ok: false, reason: 'A reward ID and grant are required', p: c };
+    if (c.skipClaims[rewardId]) return { ok: false, reason: 'Skip reward already claimed', p: c };
+    if (c.skipPasses < 1) return { ok: false, reason: 'No Skip Passes left', p: c };
+    c.skipPasses -= 1;
+    c.skipClaims[rewardId] = true;
+    const granted = reward.grant(c);
+    if (!granted || typeof granted !== 'object') return { ok: false, reason: 'Reward grant must return progress', p: clean(p) };
+    // A partial callback result changes only the fields it returns; one-time flags stay claimed.
+    const rewarded = clean(Object.assign({}, c, granted));
+    rewarded.gifted = c.gifted || rewarded.gifted;
+    STARTER_QUESTS.forEach(function (q) { rewarded.quests[q.id] = c.quests[q.id] || rewarded.quests[q.id]; });
+    // A callback must not be able to restore the spent pass or clear this claim.
+    rewarded.skipPasses = c.skipPasses;
+    rewarded.skipClaims = Object.assign({}, rewarded.skipClaims, c.skipClaims);
+    return { ok: true, p: rewarded, rewardId: rewardId };
+  }
+  // Consecutive clears add 10% each: streak 0 = +0%, streak 1 = +10%, cap = +50%.
+  function streakBonus(n) {
+    const streak = Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+    return Math.min(50, streak * 10);
+  }
+  // Complete one starter quest once. Its Bytes and Skip Pass are granted with the flag.
+  function completeStarterQuest(p, id) {
+    const c = clean(p);
+    const quest = STARTER_QUESTS.find(function (q) { return q.id === id; });
+    if (!quest) return { ok: false, reason: 'Unknown starter quest', p: c };
+    if (c.quests[id]) return { ok: false, reason: quest.name + ' already complete', p: c };
+    c.bytes += quest.bytes;
+    c.earned += quest.bytes;
+    c.skipPasses = Math.min(MAX_SKIP_PASSES, c.skipPasses + quest.skipPasses);
+    c.quests[id] = true;
+    return { ok: true, p: c, quest: quest };
+  }
+
   // What the powers do at a level.
   function undoCharges(p) { return p.levels.undo + (p.undoStock || 0); }
   function shieldCharges(p) { return p.levels.shield - 1; }
@@ -80,19 +145,36 @@
     c.loadout.push(id);
     return { ok: true, p: c, on: true };
   }
-  // Buy a pack of Undo charges with Bytes; they wait in the bank for the next mission.
+  // Pure REWIND burst state machine: rew = { active, left }.
+  // rewindStart toggles a burst (B while running stops it); returns whether to run a step now and spend 1 charge.
+  function rewindStart(rew, canStep, totalSteps) {
+    if (rew && rew.active) return { run: false, charge: false, done: false, rew: { active: false, left: 0 } };
+    if (!canStep) return { run: false, charge: false, done: false, rew: { active: false, left: 0 } };
+    const n = Math.max(1, Math.min(3, totalSteps || 3));
+    return { run: true, charge: true, done: false, rew: { active: true, left: n - 1 } };
+  }
+  // One timed REWIND tick (~90 ms apart). canStep=false stops cleanly without spending anything extra.
+  function rewindTick(rew, canStep) {
+    if (!rew || !rew.active) return { run: false, charge: false, done: true, rew: { active: false, left: 0 } };
+    if ((rew.left || 0) <= 0) return { run: false, charge: false, done: true, rew: { active: false, left: 0 } };
+    if (!canStep) return { run: false, charge: false, done: true, rew: { active: false, left: 0 } };
+    const left = Math.max(0, (rew.left || 0) - 1);
+    return { run: true, charge: false, done: left === 0, rew: { active: left > 0, left: left } };
+  }
+
+  // Buy a pack of Rewind charges with Bytes; they wait in the bank for the next mission.
   function buyUndoPack(p) {
     const c = clean(p);
     if (c.bytes < UNDO_PACK_COST) return { ok: false, reason: 'Need ' + (UNDO_PACK_COST - c.bytes) + ' more Bytes', p: c };
-    if (c.undoStock + UNDO_PACK > MAX_UNDO_STOCK) return { ok: false, reason: 'Undo stock is full (' + MAX_UNDO_STOCK + ')', p: c };
+    if (c.undoStock + UNDO_PACK > MAX_UNDO_STOCK) return { ok: false, reason: 'Rewind stock is full (' + MAX_UNDO_STOCK + ')', p: c };
     c.bytes -= UNDO_PACK_COST; c.undoStock += UNDO_PACK;
     return { ok: true, p: c };
   }
   // Same pack after a rewarded ad (one daily ad slot).
-  function buyUndoPackAd(p, day) {
+  function buyUndoPackAd(p, day, skipAd) {
     const c = clean(p);
-    if (c.undoStock + UNDO_PACK > MAX_UNDO_STOCK) return { ok: false, reason: 'Undo stock is full (' + MAX_UNDO_STOCK + ')', p: c };
-    const slot = useAdSlot(c, day);
+    if (c.undoStock + UNDO_PACK > MAX_UNDO_STOCK) return { ok: false, reason: 'Rewind stock is full (' + MAX_UNDO_STOCK + ')', p: c };
+    const slot = skipAd ? { ok: true, p: c, left: adsLeft(c, day) } : useAdSlot(c, day);
     if (!slot.ok) return slot;
     const n = slot.p; n.undoStock += UNDO_PACK;
     return { ok: true, p: n, left: slot.left };
@@ -152,11 +234,11 @@
     if (total <= 5) pz = { kind: 'none', label: 'Nothing this time' };
     else if (total <= 8) pz = { kind: 'bytes', bytes: 50, label: '+50 Bytes' };
     else if (total <= 12) pz = { kind: 'bytes', bytes: 150, label: '+150 Bytes' };
-    else if (total <= 15) pz = { kind: 'level', levels: 1, undo: UNDO_PACK, label: '+1 level to a power and +' + UNDO_PACK + ' Undo' };
-    else if (total <= 17) pz = { kind: 'level', levels: 2, undo: UNDO_PACK, label: '+2 levels to a power and +' + UNDO_PACK + ' Undo' };
-    else pz = { kind: 'all', levels: 1, bytes: 300, undo: UNDO_PACK * 2, label: 'Every power +1 level, +300 Bytes and +' + (UNDO_PACK * 2) + ' Undo' };
+    else if (total <= 15) pz = { kind: 'level', levels: 1, undo: UNDO_PACK, label: '+1 level to a power and +' + UNDO_PACK + ' Rewind' };
+    else if (total <= 17) pz = { kind: 'level', levels: 2, undo: UNDO_PACK, label: '+2 levels to a power and +' + UNDO_PACK + ' Rewind' };
+    else pz = { kind: 'all', levels: 1, bytes: 300, undo: UNDO_PACK * 2, label: 'Every power +1 level, +300 Bytes and +' + (UNDO_PACK * 2) + ' Rewind' };
     if (floor === 'all' && (pz.kind === 'none' || pz.kind === 'bytes' || pz.kind === 'level')) {
-      pz = { kind: 'all', levels: 1, bytes: pz.bytes || 0, undo: UNDO_PACK, label: 'Every power +1 level, +' + UNDO_PACK + ' Undo' + (pz.bytes ? ' and +' + pz.bytes + ' Bytes' : '') };
+      pz = { kind: 'all', levels: 1, bytes: pz.bytes || 0, undo: UNDO_PACK, label: 'Every power +1 level, +' + UNDO_PACK + ' Rewind' + (pz.bytes ? ' and +' + pz.bytes + ' Bytes' : '') };
     }
     if (triple && pz.kind !== 'none') {
       pz = Object.assign({}, pz, { levels: (pz.levels || 0) * 2, bytes: (pz.bytes || 0) * 2, undo: (pz.undo || 0) * 2, label: 'TRIPLE! ' + pz.label + ', doubled' });
@@ -240,9 +322,9 @@
     return { ok: true, p: c };
   }
   // Claim 2x Bytes on MISSION CLEAR (once per mission clear attempt, uses 1 daily ad slot).
-  function claimDoubleBytes(p, baseBytes, claimedFlag, day) {
+  function claimDoubleBytes(p, baseBytes, claimedFlag, day, skipAd) {
     if (claimedFlag) return { ok: false, reason: '2x Bytes already claimed for this clear', p: clean(p) };
-    const slot = useAdSlot(p, day);
+    const slot = skipAd ? { ok: true, p: clean(p) } : useAdSlot(p, day);
     if (!slot.ok) return slot;
     const bonus = Math.max(0, baseBytes | 0);
     const next = addBytes(slot.p, bonus);
@@ -258,10 +340,10 @@
     return 0;
   }
   // One optional Bonus Roll per Act trigger: rolls deterministic ad seed and applies any improvement over firstResult.
-  function rerollDiceFor(beforeRollBank, currentBank, trigger, floor, firstPrize, day) {
+  function rerollDiceFor(beforeRollBank, currentBank, trigger, floor, firstPrize, day, skipAd) {
     const cur = clean(currentBank);
     if (!cur.rolled[trigger] || cur.rerolled[trigger]) return null;
-    const slot = useAdSlot(cur, day);
+    const slot = skipAd ? { ok: true, p: cur } : useAdSlot(cur, day);
     if (!slot.ok) return null;
     const dice = roll(seedFor(trigger + '#ad', cur.rolls));
     const pz = prize(dice, floor);
@@ -289,7 +371,9 @@
 
   const api = { KEY: KEY, MAX_LEVEL: MAX_LEVEL, CONTINUE_COST: CONTINUE_COST, DAILY_AD_CAP: DAILY_AD_CAP, PRICES: PRICES, POWERS: POWERS,
     SKILLS: SKILLS, SKILL_USES: SKILL_USES, MAX_EQUIPPED: MAX_EQUIPPED, UNDO_PACK: UNDO_PACK, UNDO_PACK_COST: UNDO_PACK_COST, MAX_UNDO_STOCK: MAX_UNDO_STOCK, DEFAULT_LOADOUT: DEFAULT_LOADOUT,
-    has: has, skill: skill, toggleSkill: toggleSkill, buyUndoPack: buyUndoPack, buyUndoPackAd: buyUndoPackAd, undoStockFull: undoStockFull,
+    WELCOME_BYTES: WELCOME_BYTES, WELCOME_SKIP_PASSES: WELCOME_SKIP_PASSES, WELCOME_UNDO: WELCOME_UNDO, MAX_SKIP_PASSES: MAX_SKIP_PASSES, STARTER_QUESTS: STARTER_QUESTS,
+    welcomeGift: welcomeGift, useSkipPass: useSkipPass, streakBonus: streakBonus, completeStarterQuest: completeStarterQuest,
+    has: has, skill: skill, toggleSkill: toggleSkill, rewindStart: rewindStart, rewindTick: rewindTick, buyUndoPack: buyUndoPack, buyUndoPackAd: buyUndoPackAd, undoStockFull: undoStockFull,
     blank: blank, clean: clean, load: load, save: save,
     undoCharges: undoCharges, shieldCharges: shieldCharges, price: price, upgrade: upgrade, missionBytes: missionBytes, addBytes: addBytes,
     nextGoal: nextGoal, roll: roll, seedFor: seedFor, prize: prize, applyPrize: applyPrize, rollFor: rollFor, odds: odds, lowestPower: lowestPower,

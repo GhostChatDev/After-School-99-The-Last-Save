@@ -246,12 +246,26 @@
     return { state: back, hist: history.slice(0, -1) };
   }
 
+  // REWIND plan: walk up to maxSteps entries of the move history (Pip only; enemies keep their moves).
+  // Stops one step before an enemy that blocks a return square. Returns [{ state, hist }, ...].
+  function rewindPlan(history, now, maxSteps) {
+    const out = [];
+    let cur = now, h = Array.isArray(history) ? history.slice() : [];
+    for (let i = 0; i < (maxSteps || 0) && h.length; i++) {
+      const next = undoChain(h, cur);
+      if (!next) break;
+      cur = next.state; h = next.hist;
+      out.push({ state: cur, hist: h });
+    }
+    return out;
+  }
+
   // What a square looks like right now: the key is gone once Sip has it (an Undo puts it back).
   function shownTile(L, s, x, y) {
     const c = cell(L, x, y);
     return (c === 'K' && s && s.hasKey) ? '.' : c;
   }
 
-  const api = { DIRS: DIRS, parse: parse, cell: cell, shownTile: shownTile, newGame: newGame, step: step, undo: undo, undoPip: undoPip, undoChain: undoChain, stepsTaken: stepsTaken, solve: solve, key: key, pipPose: pipPose, monitorSees: monitorSees, MONITOR_SIGHT: MONITOR_SIGHT };
+  const api = { DIRS: DIRS, parse: parse, cell: cell, shownTile: shownTile, newGame: newGame, step: step, undo: undo, undoPip: undoPip, undoChain: undoChain, rewindPlan: rewindPlan, stepsTaken: stepsTaken, solve: solve, key: key, pipPose: pipPose, monitorSees: monitorSees, MONITOR_SIGHT: MONITOR_SIGHT };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Logic = api;
 })(typeof self !== 'undefined' ? self : this);

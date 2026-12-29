@@ -20,13 +20,20 @@
     { id: 'ghost', name: 'Screensaver Ghost', glyph: 'o_o', cost: 26 },
     { id: 'crt', name: 'CRT Glow', glyph: '@_@', cost: 36 }
   ];
-  function blankSave() { return { unlocked: 1, stars: 0, face: 'classic', owned: ['classic'], sound: true, crt: false, best: {}, seenOpening: false, done: false, s2: { unlocked: 1, best: {} } }; }
+  function blankSave() { return { unlocked: 1, stars: 0, face: 'classic', owned: ['classic'], sound: true, crt: false, best: {}, seenOpening: false, done: false, welcomePending: false, s2: { unlocked: 1, best: {} } }; }
   function loadSave() {
     const base = blankSave();
+    let hadSave = false, hadProgress = false;
     try {
+      hadProgress = !!localStorage.getItem('afterSchool99.progress.v1');
       const data = JSON.parse(localStorage.getItem(SAVE_KEY) || localStorage.getItem('as99-save-v2') || 'null');
-      if (data && typeof data === 'object') for (const k in base) if (data[k] !== undefined) base[k] = data[k];
+      if (data && typeof data === 'object') {
+        hadSave = true;
+        for (const k in base) if (data[k] !== undefined) base[k] = data[k];
+      }
     } catch (_) { /* a broken save starts fresh */ }
+    // Only a genuinely new player gets the gift; old saves keep their current balance.
+    if (!hadSave && !hadProgress) base.welcomePending = true;
     if (!Array.isArray(base.owned)) base.owned = ['classic'];
     if (base.owned.indexOf('classic') < 0) base.owned.push('classic');
     if (base.owned.indexOf(base.face) < 0) base.face = 'classic';
@@ -44,8 +51,11 @@
   // Bytes, power levels and dice rolls live in their own save (js/progress.js).
   const PROG = window.Progress || null;
   function safeStorage() { try { return window.localStorage; } catch (_) { return { getItem: function () { return null; }, setItem: function () {} }; } }
-  let bank = PROG ? PROG.load(safeStorage()) : null;
-  function storeBank() { if (PROG) PROG.save(safeStorage(), bank); }
+  const progressStorage = safeStorage();
+  let bank = PROG ? PROG.load(progressStorage) : null;
+  function storeBank() { if (PROG) PROG.save(progressStorage, bank); }
+  function needsWelcomeGift() { return save.welcomePending && !!bank && !bank.gifted; }
+  function nextSkipClaimId(prefix) { return prefix + ':' + (Object.keys(bank.skipClaims).length + 1); }
   let shields = 0;
   let continuedThisAttempt = false;
   let doubleClaimedThisClear = false;
@@ -65,6 +75,25 @@
       onComplete: onDone,
       onCancel: function (msg) { toast(msg || 'Sponsor break skipped: no reward.'); if (onAbort) onAbort(); }
     });
+  }
+  // A Skip Pass grants the same reward without an ad or a daily ad slot.
+  // rewardId must be unique per claim; grant receives the latest bank and returns it.
+  function skipButton(rewardId, label, grant, onSuccess, onFailure) {
+    if (!PROG || !bank || bank.skipPasses < 1) return null;
+    return ['SKIP ×' + bank.skipPasses + (label ? ' · ' + label : ''), function () {
+      let r;
+      try {
+        r = PROG.useSkipPass(bank, { id: rewardId, grant: grant });
+      } catch (_) {
+        toast('Reward unavailable: no Skip Pass spent.');
+        if (onFailure) onFailure();
+        return;
+      }
+      if (!r.ok) { toast(r.reason); if (onFailure) onFailure(); return; }
+      bank = r.p; storeBank(); syncSkins(); sfx('buy');
+      toast('Skip Pass used: reward claimed instantly.');
+      if (onSuccess) onSuccess();
+    }];
   }
   // Sip's skins (js/skins.js): Body and Trail, unlocked with Bytes, player level or achievements.
   const SKN = window.Skins || null;
@@ -120,9 +149,47 @@
   let shake = 0, flash = 0, flashColor = '#fff';
   const particles = [];
   let lastMove = 0;
-  // B button power-up: Undo rewinds Sip and every enemy one step. UNDO_CHARGES per mission (count).
+  // B button power-up: REWIND bursts Pip back up to 3 moves (~90 ms apart) for 1 charge; B again stops it.
   const UNDO_CHARGES = 1;
+  const REW_MS = 90;
   let undos = UNDO_CHARGES;
+  let rew = { active: false, left: 0 }, rewTimer = 0, rewLabelUntil = 0;
+  function drawRewindOverlay(t, tailOnly) {
+    if (!reduceMotion) {
+      const shift = Math.floor(t / 45) * 37;
+      g.fillStyle = 'rgba(255,255,255,0.42)';
+      for (let i = 0; i < 5; i++) {
+        const y = HUD + 40 + ((i * 97 + shift) % (H - HUD - 60));
+        g.fillRect(0, y, W, i % 2 ? 3 : 6);
+      }
+    }
+    // Rewind logo badge: cassette icon with two reels spinning backwards + twin triangles + REW.
+    const bx = W - 296, by = HUD + 10;
+    g.save(); g.fillStyle = 'rgba(6,8,12,0.95)'; g.fillRect(bx, by, 282, 42);
+    g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.strokeRect(bx, by, 282, 42);
+    g.strokeRect(bx + 10, by + 9, 50, 24);
+    const spin = tailOnly ? 0.4 : t / 18;
+    for (let r = 0; r < 2; r++) {
+      const cx = bx + 23 + r * 24, cy = by + 21;
+      g.beginPath(); g.arc(cx, cy, 7, 0, Math.PI * 2); g.stroke();
+      for (let s = 0; s < 3; s++) {
+        const a = spin + s * Math.PI * 2 / 3;
+        g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * 6, cy + Math.sin(a) * 6); g.stroke();
+      }
+    }
+    g.fillStyle = '#ffffff';
+    for (let k = 0; k < 2; k++) {
+      const tx = bx + 74 + k * 22;
+      g.beginPath(); g.moveTo(tx + 16, by + 10); g.lineTo(tx, by + 21); g.lineTo(tx + 16, by + 32); g.closePath(); g.fill();
+    }
+    text('REW', bx + 270, by + 22, 26, '#ffffff', 'right');
+    g.restore();
+  }
+  function stopRewind() {
+    if (rew.active) rewLabelUntil = performance.now() + 220;
+    rew = { active: false, left: 0 }; clearTimeout(rewTimer); rewTimer = 0;
+    if (audio && audio.stopRewindMusic) audio.stopRewindMusic();
+  }
   const par = M.par || []; // the shortest winning route per mission (precomputed in js/missions.js)
 
   /* ---------- drawing helpers ---------- */
@@ -421,6 +488,8 @@
     g.globalAlpha = 1;
     g.setTransform(1, 0, 0, 1, 0, 0);
     drawHud(t, pal);
+    if (rew.active) drawRewindOverlay(t);
+    else if (rewLabelUntil > t) drawRewindOverlay(t, true);
     // Act III finale: the Millennium Bug, a short glitch over the same board (never in reduced-motion).
     if (!reduceMotion && window.Desktop && window.Desktop.isMillenniumBug(missionIndex, M.missions) && Math.sin(t / 520) > 0.7) {
       for (let i = 0; i < 5; i++) {
@@ -513,10 +582,27 @@
     if (!save.seenOpening) { story(); return; }
     title();
   }
+  function startStory1Mission1() {
+    story2 = false; M = M1; setEra(false);
+    intro(0); play();
+  }
   function story() {
     mode = 'story';
     save.seenOpening = true; store();
-    panel('NOV 23, 1999', M.opening, [['BEGIN', function () { title(); }], ['SKIP', title]], { type: true, wide: true });
+    const afterStory = function () { if (needsWelcomeGift()) welcomeGift(); else title(); };
+    panel('NOV 23, 1999', M.opening, [['BEGIN', afterStory], ['SKIP', title]], { type: true, wide: true });
+  }
+  function welcomeGift() {
+    mode = 'story';
+    panel('WELCOME TO THE COMPUTER CLUB', [
+      '◆ 100 Bytes', 'SKIP ×5 passes', 'REWIND +3 stock',
+      'One gift for this save. Claim it and play.'
+    ], [['CLAIM & PLAY', function () {
+      const gift = PROG.welcomeGift(bank);
+      if (gift.ok) { bank = gift.p; storeBank(); syncSkins(); sfx('buy'); }
+      save.welcomePending = false; store();
+      startStory1Mission1();
+    }]]);
   }
   // Story 2: its one screen of story (BEGIN or SKIP), then its mission list.
   // The console and theme follow the story: FC-99 family computer (1999) or FC-04 POCKET handheld (2004).
@@ -556,6 +642,7 @@
     mode = 'title';
     if (audio) audio.play('title');
     const buttons = [];
+    if (needsWelcomeGift()) buttons.push(['CLAIM WELCOME GIFT', welcomeGift]);
     if (save.unlocked > 1 && !save.done) buttons.push(['CONTINUE: MISSION ' + save.unlocked, function () { intro(save.unlocked - 1); }]);
     buttons.push([save.unlocked > 1 ? 'NEW GAME' : 'START', function () { intro(0); }]);
     if (bank) buttons.push(['UPGRADES ◆ ' + bank.bytes, upgrades]);
@@ -660,6 +747,7 @@
   function intro(i) {
     missionIndex = i;
     L = LOGIC.parse(M.missions[i]);
+    stopRewind();
     state = LOGIC.newGame(L, { hard: !!(bank && bank.hard) }); prev = null; hist = [];
     undos = UNDO_CHARGES; powerLabel(); shields = 0;
     continuedThisAttempt = false; doubleClaimedThisClear = false;
@@ -677,21 +765,23 @@
     if (firstOfAct) sfx('act');
     if (audio) audio.play(audio.songFor(i, M.missions.length));
     const lines = (firstOfAct ? [act.title + ': ' + act.line] : []).concat([M.missions[i].intro]);
-    if (bank) lines.push('Skills: ' + bank.loadout.map(function (id) { return PROG.skill(id).name; }).join(' · ') + (bank.hard ? '   HARD MODE' : '') + '   Undo ×' + undos);
+    if (bank) lines.push('Skills: ' + bank.loadout.map(function (id) { return PROG.skill(id).name; }).join(' · ') + (bank.hard ? '   HARD MODE' : '') + '   Rewind ×' + undos);
     panel((i + 1) + '. ' + M.missions[i].title.toUpperCase(), lines, [['PLAY', play], ['SKILLS', loadoutScreen], ['MENU', menu]], { type: true });
 
   }
-  function play() { hidePanel(); mode = 'play'; stepAt = performance.now(); screen.focus({ preventScroll: true }); }
+  function play() { stopRewind(); hidePanel(); mode = 'play'; powerLabel(); stepAt = performance.now(); screen.focus({ preventScroll: true }); }
   function restart() { intro(missionIndex); play(); }
   function pause() {
     if (mode !== 'play') return false;
+    stopRewind();
     mode = 'menu';
+    powerLabel();
     const btns = [['RESUME', play]];
     // Skill activation buttons (also F and G on a keyboard), only for equipped skills.
     if (skillOn('freeze')) btns.push(['DEEP FREEZE ×' + freezeUses + ' (F)', function () { play(); useFreeze(); }]);
     if (skillOn('phase')) btns.push(['PHASE SHIFT ×' + phaseUses + ' (G)', function () { play(); usePhase(); }]);
     btns.push(['RESTART', restart], ['MISSIONS', missions], ['SOUND: ' + (save.sound ? 'ON' : 'OFF'), function () { toggleSound(); pause(); }], ['QUIT TO TITLE', title]);
-    panel('PAUSED', [(missionIndex + 1) + '. ' + L.title + '  ✦ ' + state.got + '/' + state.total + '  Undo ×' + undos + (bank && bank.hard ? '  HARD' : '')], btns);
+    panel('PAUSED', [(missionIndex + 1) + '. ' + L.title + '  ✦ ' + state.got + '/' + state.total + '  Rewind ×' + undos + (bank && bank.hard ? '  HARD' : '')], btns);
     return true;
   }
   // SELECT opens the story picker and START opens Settings. Both freeze a game in progress; their last button goes back to it.
@@ -729,9 +819,10 @@
     play();
   }
   function renderOverPanel() {
-    const opts = PROG && bank ? PROG.canContinue({ prev: prev, continued: continuedThisAttempt }, bank) : { ad: false, bytes: false };
+    const opts = PROG && bank && prev && !continuedThisAttempt ? PROG.canContinue({ prev: prev, continued: continuedThisAttempt }, bank) : { ad: false, bytes: false };
+    const canSkipContinue = !!(PROG && bank && prev && !continuedThisAttempt && bank.skipPasses > 0);
     const lines = [CAUSES[state.cause] || 'Sip lost the signal.', 'The last save remains. Try again?'];
-    if (opts.ad || opts.bytes) {
+    if (opts.ad || opts.bytes || canSkipContinue) {
       const left = PROG.adsLeft(bank);
       lines.push('Continue from 1 step back (+1 Antivirus shield · caps this run at 2★ · ' + left + '/' + PROG.DAILY_AD_CAP + ' ad spots left today).');
     }
@@ -746,6 +837,12 @@
         }, renderOverPanel);
       }]);
     }
+    if (canSkipContinue) {
+      const skip = skipButton(nextSkipClaimId('continue'), '+1 SHIELD', function (current) { return current; }, function () {
+        applyContinueSuccess('Continued with a Skip Pass! +1 Antivirus shield.');
+      });
+      if (skip) btns.push(skip);
+    }
     if (opts.bytes) {
       btns.push(['CONTINUE (◆ ' + PROG.CONTINUE_COST + ')', function () {
         const sp = PROG.spendContinueBytes(bank);
@@ -757,6 +854,7 @@
     panel('SIGNAL LOST', lines, btns.concat([['MENU', menu]]));
   }
   function over() {
+    stopRewind();
     mode = 'over';
     sfx('die'); shake = 18; flash = 0.6; flashColor = '#ff2f5a';
     const h = state.body[0], c = cellSize(), o = origin(c);
@@ -767,7 +865,8 @@
     mode = 'clear';
     sfx('win'); flash = 0.5; flashColor = '#d4ffbe';
     const i = missionIndex;
-    const taken = LOGIC.stepsTaken(state); // undone steps count too, so Undo never buys stars
+    stopRewind();
+    const taken = LOGIC.stepsTaken(state); // rewound steps count too, so Rewind never buys stars
     const best = par[i] || taken;
     const rawStars = 2 + state.total + (taken <= best + 4 ? 3 : taken <= best * 1.5 ? 1 : 0);
     const earned = PROG ? PROG.capContinueStars(rawStars, 2 + state.total + 1, continuedThisAttempt) : rawStars;
@@ -806,8 +905,8 @@
     if (trigger) lines.push('Act finished! You earned a roll of the Three Dice of Fortune.');
     function showClearPanel() {
       const btns = [first1];
-      if (PROG && bank && got > 0 && !doubleClaimedThisClear && PROG.adsLeft(bank) > 0) {
-        btns.push(['2× BYTES (+◆ ' + got + ' · AD)', function () {
+      if (PROG && bank && got > 0 && !doubleClaimedThisClear && (PROG.adsLeft(bank) > 0 || bank.skipPasses > 0)) {
+        if (PROG.adsLeft(bank) > 0) btns.push(['2× BYTES (+◆ ' + got + ' · AD)', function () {
           runRewardedAd('double', function () {
             const c = PROG.claimDoubleBytes(bank, got, doubleClaimedThisClear);
             if (!c.ok) { toast(c.reason); showClearPanel(); return; }
@@ -823,6 +922,17 @@
             showClearPanel();
           }, showClearPanel);
         }]);
+        const skip = skipButton(nextSkipClaimId('double'), '+◆ ' + got, function (current) {
+          const claim = PROG.claimDoubleBytes(current, got, doubleClaimedThisClear, null, true);
+          if (!claim.ok) throw new Error(claim.reason);
+          return claim.p;
+        }, function () {
+          doubleClaimedThisClear = true;
+          const goal2 = PROG.nextGoal(bank);
+          if (byteLineIdx >= 0) lines[byteLineIdx] = '◆ +' + (got * 2) + ' Bytes (2× claimed! · ◆ ' + bank.bytes + ')' + (goal2 ? '  next: ' + goal2.name + ' Lv ' + goal2.level + ' at ◆ ' + goal2.cost : '');
+          showClearPanel();
+        });
+        if (skip) btns.push(skip);
       }
       panel('MISSION CLEAR', lines, btns.concat(!last || trigger ? [['REPLAY', restart], ['MENU', menu]] : []), { extra: card });
     }
@@ -841,7 +951,7 @@
     const lines = floor === 'all'
       ? ['Act I done! Your first roll can\'t give less than +1 level to every power.']
       : ['Roll 3 dice. The total picks your prize. Nothing is ever taken away.'];
-    lines.push('3-5 nothing ' + o.none + '% · 6-8 +50◆ ' + o.b50 + '% · 9-12 +150◆ ' + o.b150 + '% · 13-15 +1 level +' + PROG.UNDO_PACK + ' Undo ' + o.l1 + '% · 16-17 +2 levels +' + PROG.UNDO_PACK + ' Undo ' + o.l2 + '% · 18 every power +1, +300◆ +' + (PROG.UNDO_PACK * 2) + ' Undo ' + o.all + '% · triples double it');
+    lines.push('3-5 nothing ' + o.none + '% · 6-8 +50◆ ' + o.b50 + '% · 9-12 +150◆ ' + o.b150 + '% · 13-15 +1 level +' + PROG.UNDO_PACK + ' Rewind ' + o.l1 + '% · 16-17 +2 levels +' + PROG.UNDO_PACK + ' Rewind ' + o.l2 + '% · 18 every power +1, +300◆ +' + (PROG.UNDO_PACK * 2) + ' Rewind ' + o.all + '% · triples double it');
     panel('THREE DICE OF FORTUNE', lines, [['ROLL', function () {
       const beforeBank = PROG.clean(bank);
       const r = PROG.rollFor(bank, trigger, floor);
@@ -853,8 +963,8 @@
       let n = 0;
       const show = function () {
         const btns = [[goOn[0], goOn[1]], ['UPGRADES', upgrades]];
-        if (!bank.rerolled[trigger] && PROG.adsLeft(bank) > 0) {
-          btns.splice(1, 0, ['BONUS ROLL (AD · KEEP HIGHER)', function () {
+        if (!bank.rerolled[trigger]) {
+          if (PROG.adsLeft(bank) > 0) btns.splice(1, 0, ['BONUS ROLL (AD · KEEP HIGHER)', function () {
             runRewardedAd('reroll', function () {
               const rr = PROG.rerollDiceFor(beforeBank, bank, trigger, floor, currentPrize);
               if (!rr) { toast('Bonus roll unavailable.'); show(); return; }
@@ -866,6 +976,19 @@
               show();
             }, show);
           }]);
+          let skippedRoll = null;
+          const skip = skipButton(nextSkipClaimId('reroll'), 'KEEP HIGHER', function (current) {
+            skippedRoll = PROG.rerollDiceFor(beforeBank, current, trigger, floor, currentPrize, null, true);
+            if (!skippedRoll) throw new Error('Bonus roll unavailable');
+            return skippedRoll.p;
+          }, function () {
+            if (skippedRoll) {
+              currentDice = skippedRoll.dice;
+              currentPrize = skippedRoll.prize;
+            }
+            show();
+          });
+          if (skip) btns.splice(1, 0, skip);
         }
         panel('THREE DICE OF FORTUNE', ['Total ' + currentPrize.total + ': ' + currentPrize.label + '!', lvLine()], btns, { extra: diceRow(currentDice) });
         sfx('last'); flash = 0.35; flashColor = '#ffd76e';
@@ -879,8 +1002,8 @@
       }, 80);
     }]], { extra: diceRow(['?', '?', '?']) });
   }
-  function lvLine() { return PROG.POWERS.map(function (pw) { return pw.name + ' Lv ' + bank.levels[pw.id]; }).join(' · ') + '   ◆ ' + bank.bytes + '   Undo stock +' + bank.undoStock; }
-  // The skill loadout: pick up to 3 of the 5 skills before a mission. Undo spends its charges; the rest get 3 uses.
+  function lvLine() { return PROG.POWERS.map(function (pw) { return pw.name + ' Lv ' + bank.levels[pw.id]; }).join(' · ') + '   ◆ ' + bank.bytes + '   Rewind stock +' + bank.undoStock; }
+  // The skill loadout: pick up to 3 of the 5 skills before a mission. Rewind spends its charges; the rest get 3 uses.
   function loadoutScreen() {
     const list = el('div', 'upgrade-list');
     PROG.SKILLS.forEach(function (sk) {
@@ -931,16 +1054,16 @@
       card.appendChild(b);
       list.appendChild(card);
     });
-    // The Undo shop: buy 3 extra Undo charges with Bytes or one rewarded ad. They stack with the level charges.
+    // The Rewind shop: buy 3 extra Rewind charges with Bytes or one rewarded ad. They stack with the level charges.
     const shop = el('div', 'upgrade-card');
-    shop.appendChild(el('b', '', 'UNDO SHOP  +' + PROG.UNDO_PACK + ' charges'));
+    shop.appendChild(el('b', '', 'REWIND SHOP  +' + PROG.UNDO_PACK + ' charges'));
     shop.appendChild(el('small', '', 'Stock: +' + bank.undoStock + ' · every mission gives Lv charges + stock'));
     const buyB = el('button', 'upgrade-buy', 'BUY · ◆ ' + PROG.UNDO_PACK_COST);
     buyB.type = 'button';
     buyB.addEventListener('click', function () {
       const r = PROG.buyUndoPack(bank);
       if (!r.ok) { sfx('back'); toast(r.reason); return; }
-      bank = r.p; storeBank(); sfx('buy'); toast('+' + PROG.UNDO_PACK + ' Undo charges! Stock +' + bank.undoStock); upgrades();
+      bank = r.p; storeBank(); sfx('buy'); toast('+' + PROG.UNDO_PACK + ' Rewind charges! Stock +' + bank.undoStock); upgrades();
     });
     shop.appendChild(buyB);
     const adB = el('button', 'upgrade-buy', 'AD · +' + PROG.UNDO_PACK + ' (' + PROG.adsLeft(bank) + ' left today)');
@@ -951,10 +1074,23 @@
       runRewardedAd('undo', function () {
         const r = PROG.buyUndoPackAd(bank);
         if (!r.ok) { toast(r.reason); upgrades(); return; }
-        bank = r.p; storeBank(); sfx('buy'); toast('+' + PROG.UNDO_PACK + ' Undo charges! Stock +' + bank.undoStock); upgrades();
+        bank = r.p; storeBank(); sfx('buy'); toast('+' + PROG.UNDO_PACK + ' Rewind charges! Stock +' + bank.undoStock); upgrades();
       }, upgrades);
     });
     shop.appendChild(adB);
+    if (bank.skipPasses > 0 && !PROG.undoStockFull(bank)) {
+      const skip = skipButton(nextSkipClaimId('undo'), '+' + PROG.UNDO_PACK, function (current) {
+        const pack = PROG.buyUndoPackAd(current, null, true);
+        if (!pack.ok) throw new Error(pack.reason);
+        return pack.p;
+      }, upgrades);
+      if (skip) {
+        const b = el('button', 'upgrade-buy', skip[0]);
+        b.type = 'button';
+        b.addEventListener('click', skip[1]);
+        shop.appendChild(b);
+      }
+    }
     list.appendChild(shop);
     panel('UPGRADES', ['◆ ' + bank.bytes + ' Bytes. Earn them by clearing missions; never sold.'], [['SKILLS (' + bank.loadout.length + '/' + PROG.MAX_EQUIPPED + ')', loadoutScreen], ['BACK', title]], { extra: list, wide: true });
   }
@@ -1005,6 +1141,7 @@
   /* ---------- moving ---------- */
   function move(dir) {
     if (mode !== 'play') return false;
+    if (rew.active) stopRewind();
     const now = performance.now();
     if (now - lastMove < 70) return true; // one press, one step
     lastMove = now;
@@ -1040,8 +1177,15 @@
 
   function powerLabel() {
     const b = document.getElementById('powerButton'), l = document.getElementById('powerLabel');
-    if (l) l.textContent = 'BACK ×' + undos;
-    if (b) b.classList.toggle('empty', undos < 1);
+    if (l) {
+      if (mode === 'play') {
+        // Crisp vector triangles: never rely on a font having the ◀ glyph. Label reads '◀◀ REW' to assistive tech.
+        const tri = '<svg viewBox="0 0 36 16" width="20" height="9" aria-hidden="true"><path d="M14 1L2 8l12 7zM30 1L18 8l12 7z" fill="currentColor"/></svg>';
+        if (rew.active) { l.innerHTML = tri + 'REW'; l.setAttribute('aria-label', '◀◀ REW'); }
+        else { l.innerHTML = 'REW ×' + undos; l.setAttribute('aria-label', 'Rewind, ' + undos + ' charges'); }
+      } else { l.textContent = 'BACK ×' + undos; l.removeAttribute('aria-label'); }
+    }
+    if (b) b.classList.toggle('empty', mode === 'play' && undos < 1);
   }
   // In a menu, B goes back: it presses the screen's own BACK / RESUME / CLOSE button.
   function goBack() {
@@ -1049,21 +1193,51 @@
     if (!ui.hidden && b) { b.click(); return true; }
     return false;
   }
-  // B / U / Z / Backspace: during play it rewinds Pip one step (enemies keep their moves); in a menu it goes back.
-  function usePower() {
-    if (mode !== 'play') { if (!goBack()) toast('B: step back while you play, or go back in menus'); return; }
-    if (!skillOn('undo')) { toast('Undo is not equipped: change skills before a mission'); return; }
-    if (undos < 1) { toast('No Undo left: buy more in UPGRADES (Bytes or an ad)'); return; }
-    if (!hist.length) { toast('Nothing to undo yet: take a step first'); return; }
-    // Chained: each press rewinds one more step (one charge each), back through the move history.
+  // One timed REWIND step: Pip and sparks step back, enemies keep their positions/moves, spent steps still count.
+  function rewindStep() {
     const back = LOGIC.undoChain(hist, state);
-    if (!back) { toast('An enemy stands where Pip would return: move first'); return; }
-    state = back.state; hist = back.hist; prev = null; undos--; stepAt = performance.now() - STEP_MS;
-    // Spend free per-mission level charges first; only deduct bought stock once the free charges are used up.
-    if (bank && bank.undoStock > 0 && undos < bank.undoStock) { bank.undoStock = undos; storeBank(); }
-    powerLabel(); sfx('portal'); flash = 0.2; flashColor = '#a9b6f2';
+    if (!back) return false;
+    const now = performance.now();
+    prev = state; state = back.state; hist = back.hist; stepAt = now; lastMove = now;
+    if (arguments[0] !== true) sfx('rewind');
     if (audio) audio.setTension(nearGlitch());
-    toast('Undo! Pip steps back (' + undos + ' left) · enemies keep their moves');
+    return true;
+  }
+  function tickRewind() {
+    if (!rew.active || mode !== 'play') { stopRewind(); powerLabel(); return; }
+    if ((rew.left || 0) <= 0) { stopRewind(); powerLabel(); return; } // burst finished cleanly (music stops here)
+    if (!rewindStep(true)) {
+      const ranOut = hist.length === 0;
+      stopRewind(); powerLabel();
+      toast(ranOut ? 'REW finished · start of run' : 'REW stopped before an enemy');
+      return;
+    }
+    rew = PROG ? PROG.rewindTick(rew, true).rew : { active: false, left: 0 };
+    powerLabel();
+    if (rew.active && (rew.left || 0) > 0) rewTimer = setTimeout(tickRewind, REW_MS);
+    else { rewTimer = 0; stopRewind(); powerLabel(); }
+  }
+  // B / U / Z / Backspace: during play REWIND bursts up to 3 moves for 1 charge (B again stops); in menus B goes back.
+  function usePower() {
+    if (mode !== 'play') { if (!goBack()) toast('B: Rewind while you play, or go back in menus'); return; }
+    if (rew.active) { stopRewind(); powerLabel(); toast('Rewind stopped'); return; }
+    if (!skillOn('undo')) { toast('Rewind is not equipped: change skills before a mission'); return; }
+    if (undos < 1) { toast('No Rewind left: buy more in UPGRADES (Bytes or an ad)'); return; }
+    const plan = LOGIC.rewindPlan(hist, state, 3);
+    if (!hist.length) { toast('Nothing to Rewind: take a step first'); return; }
+    if (!plan.length) { toast('An enemy stands where Pip would return: move first'); return; }
+    rewLabelUntil = performance.now() + 500;
+    if (!rewindStep()) { toast('An enemy stands where Pip would return: move first'); return; }
+    // 1 charge covers the whole burst of up to 3 moves. Spend free charges first, then bought stock.
+    undos--;
+    if (bank && bank.undoStock > 0 && undos < bank.undoStock) { bank.undoStock = undos; storeBank(); }
+    rew = PROG ? PROG.rewindStart({ active: false, left: 0 }, true, plan.length).rew : { active: false, left: 0 };
+    powerLabel(); flash = 0.14; flashColor = '#ffffff';
+    toast('REW ×' + plan.length + ' · ' + undos + ' charge' + (undos === 1 ? '' : 's') + ' left (B to stop)');
+    // Music and timer run for every burst (including 1-move rewinds) so stripes and sound play cleanly.
+    if (audio && audio.startRewindMusic) audio.startRewindMusic();
+    if (rew.active && (rew.left || 0) > 0) { clearTimeout(rewTimer); rewTimer = setTimeout(tickRewind, REW_MS); }
+    else { clearTimeout(rewTimer); rewTimer = setTimeout(tickRewind, 240); }
   }
   // Freeze and Phase: equipped active skills, 3 uses each per mission.
   function useFreeze() {
@@ -1098,7 +1272,7 @@
     panel('HOW TO PLAY', ['Move Sip one square at a time: arrow keys, WASD, swipe, or the pad below.',
       'Collect every ✦ spark, then reach the floppy disk. Every spark makes Sip longer, and Sip cannot cross itself.',
       'Dust bunnies walk in lines. Viruses crawl along walls. Glitches hunt you every second step, but your tail blocks them.',
-      'A: select. B (or U, Z, Backspace): Undo, Pip steps back but enemies keep their moves (buy more charges in UPGRADES). F: Deep Freeze. G: Phase Shift (equip them in SKILLS, 3 uses each). SELECT: pick a story. START: settings (skill buttons while paused). P or Esc: pause. R: restart the mission.'], [[mode === 'menu' && L ? 'RESUME' : 'OK', function () { if (mode === 'menu' && L) play(); else title(); }]], { wide: true });
+      'A: select. B (or U, Z, Backspace): REWIND up to 3 moves for 1 charge (B again stops); Pip rewinds but enemies keep their moves (buy more charges in UPGRADES). F: Deep Freeze. G: Phase Shift (equip them in SKILLS, 3 uses each). SELECT: pick a story. START: settings (skill buttons while paused). P or Esc: pause. R: restart the mission.'], [[mode === 'menu' && L ? 'RESUME' : 'OK', function () { if (mode === 'menu' && L) play(); else title(); }]], { wide: true });
   }
 
   /* ---------- input: keyboard, the pad (mouse, finger, held down), swipes ---------- */
@@ -1137,6 +1311,7 @@
     b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   });
   ['pointerup', 'pointercancel', 'pointerleave', 'blur'].forEach(function (n) { window.addEventListener(n, releaseHold); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { stopRewind(); powerLabel(); } });
   document.getElementById('actionButton').addEventListener('click', action);
   document.getElementById('powerButton').addEventListener('click', usePower);
   document.getElementById('menuButton').addEventListener('click', function () { if (!pause()) title(); });

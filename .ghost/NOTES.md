@@ -4,14 +4,15 @@ Written by Ghost Code from the task's records after each save.
 
 ## Goal
 
-PR #40's missing work is finished on our branch, all tests and checks pass, player-facing results are shown, and nothing is merged before your OK.
+CLAIM & PLAY starts mission 1 immediately after the story; B REWIND rewinds up to 3 Pip moves at about 90 ms each for 1 charge and B stops it; blocked/no-step rules, stars, white tape stripes, ◀◀ REW, tape sound, Rewind labels, and old-save stock all work; npm test and GitHub checks pass; GIF delive
 
 ## Done
 
-- Inspect PR #40 and find unfinished pieces
-- Finish PR #40 wiring and any cache/test gaps, run npm test and browser check
-- Commit to working branch, verify GitHub checks pass, and show player-facing results
-- Wait for user's OK before merging
+- Read project rules, retention plan, and current Undo/story/save code
+- Write failing REWIND and CLAIM & PLAY tests first and run them
+- Implement CLAIM & PLAY and REWIND in logic/progress/game plus cache update
+- Add continuous rewind music and spinning-reel logo (tests first) and refresh GIF
+- Commit, pass GitHub checks, and deliver the GIF with results
 
 ## Left
 
@@ -19,21 +20,22 @@ PR #40's missing work is finished on our branch, all tests and checks pass, play
 
 ## Decisions
 
-- Delivering on our assigned branch PR #41 (which contains all of PR #40's changes) since commits can only go to that branch.
-- PR #40's unfinished work means the last work-in-progress commit (chained Undo, Phase Shift border fix, full-stock ad button), not the unapproved retention-plan ideas in RETENTION-PLAN.md.
+- The GIF is delivered as a downloadable file and not committed into the game unless needed for tests.
+- Work continues on the current branch and its open pull request, without changing earlier retention features.
 
 ## Files touched
 
-- BOARD.md
-- CONTRACT.md
-- RETENTION-PLAN.md
-- css/game.css
+- .gitignore
+- css/controls.css
+- ghost-checks.json
+- ghost-scratch/final-gif.cjs
+- ghost-scratch/make-demo-gif.cjs
+- js/audio.js
 - js/game.js
-- js/logic.js
 - js/progress.js
 - package.json
-- tests/loadout.test.cjs
-- tests/reviewer_fixes.test.cjs
-- tests/skills.test.cjs
+- retention.test.cjs
+- tests/retention.test.cjs
+- tests/rewind.test.cjs
 
-<!-- Ghost Code wrote: 21b8f8,fee514,3b88cb,fd83de,26c3ab,5de0c1,0d3326,16315f,053a5a,888542,5883c9,6c303c,674171,a96f8d,4ed845,128368,af035b,fd2e8d,ebdbf3,a923dc,5d7429,cda1c3,9d469e,77148d,3574ce,15c2cb -->
+<!-- Ghost Code wrote: 21b8f8,fee514,3b88cb,2bffb5,26c3ab,671516,dd50fa,3fdb39,0681a6,88a489,888542,5883c9,6c303c,edb47e,3dc6bf,4ed845,0a5a96,35aa4f,c8c73a,fc6dfb,dde4af,c463a0,a923dc,cda1c3,9d469e,851772,887546,3c79c8 -->

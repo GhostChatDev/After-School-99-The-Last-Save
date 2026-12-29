@@ -99,6 +99,33 @@
       if (!timer) { nextNote = context.currentTime + 0.05; timer = root.setInterval(tick, 40); }
     }
     function stop() { if (timer) root.clearInterval(timer); timer = null; }
+    // Continuous tape-rewind music: pauses the background song while Pip rewinds, spins a backwards synth
+    // phrase with tape hiss, and resumes the background song cleanly when the rewind stops.
+    let rewindTimer = null, rewindPos = 0, resumeSong = false;
+    function rewindTickMusic() {
+      if (!context || !enabled) return;
+      const now = context.currentTime + 0.005;
+      const phrase = [86, 81, 83, 78, 79, 74, 76, 71, 72, 67, 69, 64]; // descending minor run, played like a tape in reverse
+      const m = phrase[rewindPos % phrase.length];
+      note(m, now, 0.085, 0.075, 'square', m - 3);
+      note(m - 12, now, 0.09, 0.05, 'sawtooth', m - 15);
+      if (rewindPos % 2 === 0) hiss(now, 0.05, 0.09, true);
+      rewindPos++;
+    }
+    function startRewindMusic() {
+      if (!enabled || !init()) return;
+      stopRewindMusic();
+      resumeSong = !!timer;
+      stop();
+      rewindPos = 0;
+      rewindTickMusic();
+      rewindTimer = root.setInterval(rewindTickMusic, 90);
+    }
+    function stopRewindMusic() {
+      if (rewindTimer) root.clearInterval(rewindTimer);
+      rewindTimer = null;
+      if (resumeSong) { resumeSong = false; if (enabled) play(song); }
+    }
     function sfx(name) {
       if (!enabled || !init()) return;
       const now = context.currentTime + 0.005;
@@ -116,6 +143,10 @@
         case 'move': note(72, now, 0.03, 0.05, 'square'); break;
         case 'select': note(76, now, 0.05, 0.08, 'square'); note(84, now + 0.05, 0.08, 0.08, 'square'); break;
         case 'back': note(72, now, 0.05, 0.06, 'square'); note(65, now + 0.05, 0.08, 0.06, 'square'); break;
+        case 'rewind': // cassette tape spun backwards: warbling down-sweep plus head static
+          note(76, now, 0.09, 0.07, 'sawtooth', 57); note(68, now + 0.045, 0.07, 0.06, 'square', 50);
+          hiss(now, 0.07, 0.11, true);
+          break;
         case 'type': hiss(now, 0.03, 0.02, true); break;
         case 'boot': // a PC speaker beep, then the hard drive spinning up
           note(83, now, 0.18, 0.08, 'square');
@@ -130,9 +161,9 @@
       }
     }
     return {
-      play: play, stop: stop, sfx: sfx,
+      play: play, stop: stop, sfx: sfx, startRewindMusic: startRewindMusic, stopRewindMusic: stopRewindMusic,
       setTension: function (on) { tension = on ? 1 : 0; },
-      setEnabled: function (value) { enabled = Boolean(value); if (!enabled) stop(); },
+      setEnabled: function (value) { enabled = Boolean(value); if (!enabled) { stop(); stopRewindMusic(); } },
       setVolume: function (value) { volume = Math.max(0, Math.min(1, Number(value) || 0)); },
       songFor: function (missionIndex, missionCount) {
         if (missionIndex >= missionCount - 1) return 'finale';
